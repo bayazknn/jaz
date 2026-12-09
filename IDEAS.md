@@ -1,0 +1,28 @@
+# Ideas log
+
+One line per idea. Status: 💭 raw · 🧪 trying · ✅ works · 🪦 dead (say why).
+
+## Seed ideas (from the paper's thesis: *harness = a language primitive*)
+- 💭 **History-as-variable memory** — long-running personal agent that delegates to a fresh sub-invoke when context fills, passing history by reference (StuLife trick).
+- 💭 **Meta-agent that tunes its solvers** — top agent batches tasks, reads solver trajectories, rewrites their prompts/tools (AppWorld trick) — apply to a real task set of ours.
+- 💭 **Typed LLM functions as a library** — `def classify(x) -> Label: return invoke(ReturnType(Label), task=..., x=x)` — build a small toolkit of these.
+- 💭 **Hook lab** — custom hooks: cost dashboard, code-veto sandbox policy, "reviewer" hook that critiques before return.
+- 💭 **Replay-driven dev** — record a run with TrajectoryRecorder, replay it deterministically, iterate on prompts without paying twice.
+
+Verified facts and results live in `LEARNINGS.md`.
+
+## Next for the analyze agent
+- 💭 Harder cases: ambiguous questions, messy data (nulls, dupes), 100k+ rows, pivot requests, phase-1 SQL that's subtly wrong (agent should flag it).
+- 💭 Pre-bind `pd`/`np` + a `metrics` helper object (canonical metric functions) and measure the drop in steps.
+- 💭 Offline self-improvement: meta-agent (Sonnet) reads Qwen trajectories (`out/traj`), writes a playbook, and we re-run the eval to measure the gain.
+- 💭 vLLM swap: `hosted_vllm/` route, same code.
+- 🪦 2026-12-09 **JAZ vs pi comparison**: deferred. We decided JAZ fits phase 2 better: Python-native, DataFrame passed as a variable, typed output, recursion, allow-list sandbox. Revisit only if JAZ hits a wall (e.g. long chat sessions needing compaction).
+
+## JAZ mastery roadmap (analyze agent)
+1. 🧪 Harder eval set: `analyze/suite.py` (16 cases) + `03_hard_eval.py`
+2. 💭 Production shape: `analyze()` as a service function; sandbox config; vLLM `hosted_vllm/` config; timeouts; Langfuse generation spans hook
+3. ✅ Step efficiency round 1: tag-strip hook + allow return-after-print → −13% steps, −15% tokens, 48/48 (see LEARNINGS)
+3b. 🪦 Round 2 (stdlib allow-list, date parsing, tips): no step gain (+0.10, CI [−0.60, +0.79]). The step floor is the agent's work plan, not errors → hand over to the improvement loop.
+4. 💭 Memory: case memory object (past question → working code), searched in code by the agent
+5. 💭 Offline improvement loop: meta-agent `invoke` reads trajectories, proposes playbook, re-runs eval via recursion, gated
+6. 🧪 Follow-ups = same data, stateless node call with `previous` (covered in suite v2)

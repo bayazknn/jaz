@@ -1,0 +1,200 @@
+"""The analyze-phase agent: raw rows + question + semantic context → final table, extra analytics, charts.
+
+Phase 1 (another agent) already produced `sql` and ran it; we receive its result as a DataFrame.
+JAZ writes pandas code in a sandboxed REPL (imports allow-listed, no file I/O, no timeout
+override) and must return an `AnalysisReport`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+
+import pandas as pd
+
+from jaz import ConfigOverride, invoke
+from jaz.hooks import Hook, ReturnType, ValidateReturn
+from jaz.hooks.effects import DeleteCode
+from jaz.repl import PythonREPL
+
+ALLOWED_IMPORTS = ["pandas", "numpy", "math", "statistics", "datetime", "json"]
+# Harmless stdlib modules the agent reached for in eval runs (no filesystem, network or processes).
+EXTRA_STDLIB = ["re", "collections", "itertools", "functools", "operator", "decimal", "calendar"]
+
+TIPS = """
+
+Tips:
+- After any reshape (pivot, merge, groupby, rename), check the real column labels before selecting
+  columns; pivot labels may be ints (2012) rather than strings ('2012').
+- Datetime columns are already parsed; check `data.dtypes` before converting."""
+
+
+@dataclass
+class Chart:
+    """One chart as a Vega-Lite v5 spec (a JSON-serializable dict).
+
+    The spec must embed its data inline (`"data": {"values": [...records...]}`), so it renders
+    on its own. Build the records with `df.to_dict("records")` from a small, already-aggregated
+    frame (never the raw rows). Values must be plain Python numbers and strings.
+    """
+
+    title: str
+    vega_lite: dict
+
+
+@dataclass
+class AnalysisReport:
+    """The result of the analysis.
+
+    - `answer_table`: the table that directly answers the user's question: aggregated, sorted
+      and limited as asked, with human-readable column names. Metric columns are numbers rounded to 2 decimals.
+    - `extra_tables`: further analytics worth showing beside the answer (pivots, breakdowns,
+      comparisons), keyed by a short title. Keep each one small.
+    - `charts`: 1 to 3 charts that make the answer and the insights easy to see.
+    - `summary`: 2 to 5 sentences answering the question in plain language, with the key numbers.
+    - `assumptions`: every interpretation you made (metric definition, period, tie handling,
+      data caveats), one short line each.
+    - `warnings`: problems with the data or the SQL that limit or change the answer, one short
+      line each. Examples: the SQL does not match the question (a different period, filter or
+      grain), columns needed for the question are missing, duplicate rows inflate totals, or the
+      data is empty. If `data` cannot answer the question, say exactly what the fetch step must
+      add, and do not invent numbers. Leave it empty when there is nothing to warn about.
+    """
+
+    answer_table: pd.DataFrame
+    summary: str
+    extra_tables: dict[str, pd.DataFrame] = field(default_factory=dict)
+    charts: list[Chart] = field(default_factory=list)
+    assumptions: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+TASK = """You are the analysis step of a text-to-SQL analytics system.
+A previous step translated the user's question into a raw SQL query (joins, filters, no
+aggregation) and ran it; its rows are in `data`. Your job: compute the answer with pandas.
+
+User question: `question`
+SQL that produced `data`: `sql`
+Semantic context (schema and canonical metric definitions, follow them exactly): `semantic`
+
+Work in steps: inspect `data` (dtypes, shape, duplicates and grain) before aggregating, compute
+the answer, sanity-check it, then add extra analytics and charts a business analyst would find useful for
+this question. Return an `AnalysisReport`, with charts built from the provided `Chart` class."""
+
+FOLLOW_UP = """
+
+This is a follow-up. `previous` is the `AnalysisReport` you returned for an earlier request on the
+same `data`. The user question above is the new request. Return the full updated report: keep
+the previous answer table, tables and charts unless the request changes them, and add or
+change what it asks for. Update the summary to cover the request."""
+
+
+def _validate(report: AnalysisReport) -> None:
+    if not isinstance(report.answer_table, pd.DataFrame):
+        raise ValueError("answer_table must be a pandas DataFrame")
+    if report.answer_table.empty and not report.warnings:
+        raise ValueError("answer_table is empty; if the data cannot answer the question, explain why in `warnings`")
+    if not report.summary.strip():
+        raise ValueError("summary is empty")
+    for name, t in report.extra_tables.items():
+        if not isinstance(t, pd.DataFrame):
+            raise ValueError(f"extra_tables[{name!r}] is not a DataFrame")
+    for c in report.charts:
+        if not isinstance(c, Chart):
+            raise ValueError(f"charts must hold the provided `Chart` class, got {type(c).__name__}; do not define your own")
+        spec = c.vega_lite
+        try:
+            json.dumps(spec)
+        except TypeError as e:
+            raise ValueError(f"chart {c.title!r} is not JSON-serializable ({e}); convert numpy values to Python ones") from None
+        if "mark" not in spec and "layer" not in spec and not any(k in spec for k in ("hconcat", "vconcat", "concat")):
+            raise ValueError(f"chart {c.title!r} has no 'mark' (or 'layer'/'concat')")
+        if not (spec.get("data") or {}).get("values") and "layer" not in spec:
+            raise ValueError(f"chart {c.title!r} must embed data as data.values")
+
+
+@dataclass(frozen=True)
+class Opts:
+    """Step-saving switches. Defaults = the v1 baseline."""
+
+    strip_tool_tags: bool = False  # remove leaked native tool-call tags before the code runs
+    reject_return_after_print: bool = True  # JAZ default: a `return` in a step that printed is rejected
+    extra_stdlib: bool = False  # allow EXTRA_STDLIB imports too
+    parse_dates: bool = False  # hand over ISO date text columns as datetime64 (fetch→analyze type contract)
+    tips: bool = False  # append TIPS to the task
+
+
+VARIANTS = {
+    "baseline": Opts(),
+    "strip": Opts(strip_tool_tags=True),
+    "noreject": Opts(reject_return_after_print=False),
+    "both": Opts(strip_tool_tags=True, reject_return_after_print=False),
+    "r2": Opts(strip_tool_tags=True, reject_return_after_print=False, extra_stdlib=True, parse_dates=True, tips=True),
+}
+
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$")
+
+
+def parse_date_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Convert text columns whose non-null values are all ISO dates to datetime64. Nothing else changes."""
+    out = df.copy()
+    for c in out.columns:
+        if out[c].dtype == object or pd.api.types.is_string_dtype(out[c]):
+            vals = out[c].dropna().astype(str)
+            if len(vals) and vals.str.match(_ISO_DATE).all():
+                out[c] = pd.to_datetime(out[c])
+    return out
+
+
+class StripToolTags(Hook):
+    """Qwen sometimes leaks markup into the code it writes: its native tool-call tags
+    (`</parameter>`, `<tool_call>`, `<invoke>`, ...) or a nested ```python fence. Such a line is never
+    valid Python, and it fails the whole step with SyntaxError. Delete those lines from the parsed
+    code before it runs (REPLExecEnter + DeleteCode). The agent's history keeps its raw response."""
+
+    JUNK_LINE = re.compile(r"^[ \t]*(?:</?[A-Za-z_][\w:.-]*(?:[ \t=][^>\n]*)?/?>|```[\w-]*)[ \t]*(?:\n|$)", re.M)
+
+    def __init__(self):
+        super().__init__()
+        self.stripped = 0
+
+    def on_repl_exec_enter(self, event):
+        hits = list(self.JUNK_LINE.finditer(event.code or ""))
+        self.stripped += len(hits)
+        return [DeleteCode(m.start(), m.end()) for m in hits]
+
+
+def sandbox(opts: Opts = Opts()) -> PythonREPL:
+    return PythonREPL(
+        allowed_imports=ALLOWED_IMPORTS + (EXTRA_STDLIB if opts.extra_stdlib else []),
+        allow_timeout_pragma=False,
+        exec_timeout=30,
+        exec_memory_limit=2 * 1024**3,
+        reject_finish_on_printed_output=opts.reject_return_after_print,
+    )
+
+
+def analyze(
+    question: str,
+    sql: str,
+    data: pd.DataFrame,
+    semantic: str,
+    previous: AnalysisReport | None = None,
+    opts: Opts = Opts(),
+) -> AnalysisReport:
+    """One analyze-node call. Stateless: a follow-up passes the earlier report as `previous`."""
+    if opts.parse_dates:
+        data = parse_date_columns(data)
+    inputs = dict(question=question, sql=sql.strip(), data=data, semantic=semantic, Chart=Chart)
+    if previous is not None:
+        inputs["previous"] = previous
+    hooks = [StripToolTags()] if opts.strip_tool_tags else []
+    with ConfigOverride(repl=sandbox(opts)):
+        return invoke(
+            ReturnType(AnalysisReport),
+            ValidateReturn(_validate, max_failures=3),
+            *hooks,
+            task=TASK + (TIPS if opts.tips else "") + (FOLLOW_UP if previous is not None else ""),
+            **inputs,
+        )

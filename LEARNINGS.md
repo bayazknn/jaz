@@ -1,0 +1,98 @@
+# Learnings
+
+What we've verified by running things. Each entry gives a date and, where it helps, the file
+that proves it. Newest facts win: edit or delete an entry that turns out wrong instead of adding a contradiction.
+
+## Setup and environment
+- Python 3.14.7 venv via `uv venv --python 3.14 .venv`, plus `uv pip install -e ".[tracing]" python-dotenv pandas`. (2026-12-09)
+- The `MockLLM` smoke test returns the scripted value (`playground/00_smoke_mock.py`). (2026-12-09)
+- Run scripts from the repo root as `.venv/bin/python playground/...`. Running `../.venv/bin/python` from inside `playground/` prints `sys.prefix` RuntimeWarnings. (2026-12-09)
+
+## Models and providers
+- `anthropic/claude-sonnet-5-5`: LiteLLM can price it (`can_report_cost=True`, 1M context), so `cost_budget` works. (2026-12-09)
+- `openrouter/qwen/qwen3.8-flash`: not in LiteLLM's price map, so `can_report_cost=False` and `max_input_tokens=None`. A `cost_budget` is rejected before the first call, so use `calls_budget`. `ContextWindowWarning` stays disabled for it. (2026-12-09)
+- OpenRouter still reports the **billed** cost per call, so `LLMResponse.cost_usd` is filled in afterwards even though nothing can price the call in advance. (2026-12-09)
+- OpenRouter keys start with `sk-or-`, Anthropic keys with `sk-ant-`. A misplaced key fails with `AuthenticationError` naming the env var. (2026-12-09)
+- For vLLM in production, use LiteLLM's `hosted_vllm/` route: same code, only the config changes. (Not tested yet.)
+
+## Langfuse
+- `LangfuseTracing` (needs the `[tracing]` extra) sends `invoke` / `llm_query` / `repl_exec` spans to Langfuse Cloud EU. (2026-12-09)
+- `llm_query` spans arrive as generic spans, so Langfuse shows **no model name or cost** on them. Fixing that would need a custom hook that sets generation attributes.
+- To read traces back, the v1 `GET /api/public/traces` endpoint returns **410** (removed 2026-11-16). Use `GET /api/public/v2/observations?fields=core,basic,usage` and group the rows by `traceId`.
+
+## JAZ API behaviour (verified)
+- `ReturnType(T)` binds only the classes named in the type itself. For a dataclass, that means `AnalysisReport` but **not** the classes in its fields (`list[Chart]`), and field types are **not enforced**. Qwen once defined its own `Chart`. Fix: pass nested classes as inputs (`Chart=Chart`) and check `isinstance` in `ValidateReturn`. (2026-12-09, `playground/analyze/analyst.py`)
+- `ValidateReturn(fn, max_failures=n)`: whatever `fn` raises is shown to the agent, which fixes the value and returns again. A good place to enforce output contracts such as JSON-serializable charts. (2026-12-09)
+- In a nested `ConfigOverride(repl=...)` inside `live()`'s `ConfigOverride(llm=...)`, each group is replaced independently: the LLM is kept and the REPL is swapped. (2026-12-09)
+- Hook handlers are named `on_<span>_<stage>`, e.g. `on_llm_query_complete(event)`. `event.response` carries `prompt_tokens`, `completion_tokens` and `cost_usd`. Return `[]` for no effects. (2026-12-09, `Meter` in `02_analyze_eval.py`)
+- `TrajectoryDirectoryRecorder(dir)` writes `overview.md` and `trace.md` for each invoke, with every step's code and output. Good for debugging and as input to a self-improvement step. (2026-12-09)
+- The REPL rejects a `return` in the same step that printed output (`reject_finish_on_printed_output=True`), which costs one extra call. A common Qwen slip. (2026-12-09)
+- Inputs show up in the prompt as their `str()`. A DataFrame shows pandas' truncated head and tail, which is enough for the agent to see the columns.
+
+- `PythonREPL`'s `exec_timeout` uses `SIGALRM` (`repl/_exec_guards.py`), which only works on a process's main thread. Run cases in parallel with `ProcessPoolExecutor`, not threads. A worker process runs each task on its own main thread. (2026-12-09, `03_hard_eval.py`)
+- To count code errors, use `on_repl_exec_complete(event)`: `event.exec_result` is `Continue(output, exception)` for a non-final step, and `exception` is not `None` when that step raised. (2026-12-09)
+
+## Sandbox (`PythonREPL`): read from `src/jaz/repl/`
+- Defaults deny everything: `allowed_imports=None` (no imports at all), with file reads and writes denied. The default attribute policy allows everything except dunders and frame-bearing attributes, so pandas methods work.
+- `exec_timeout` (30 s by default) can be raised by the agent with a `# timeout:` comment unless `allow_timeout_pragma=False`. `exec_memory_limit` sets a per-step memory (RSS) ceiling.
+- **It is enforced inside the Python process, not by the OS.** Allowing a module that can touch the filesystem (pandas → `read_csv`) removes enforcement of the read/write path rules. In production, run it inside an isolated pod: no internet access, read-only filesystem, no credentials in its environment.
+
+## Analyze-phase agent (text-to-SQL phase 2)
+- **Speed metric = steps (LLM calls), not wall time.** OpenRouter adds latency that production vLLM won't have.
+- **Graph-node shape:** `analyze(question, sql, data, semantic, previous=None)` is stateless. A follow-up passes the earlier report as `previous` and gets the full updated report back. `warnings: list[str]` is the node's signal to the graph, e.g. "the data can't answer this; the fetch step must add X". (2026-12-09, `analyze/analyst.py`)
+- Hard suite v2: `analyze/suite.py`, 16 cases in 7 categories (basic, trap, pivot, ambiguous, wrong_sql, unanswerable, messy, large, follow_up), scored by named checks. Each truth comes from aggregate SQL or pandas over the *clean* data. The checks were verified against hand-built correct answers before any model run.
+- Design: inputs are `question`, `sql`, `data` (DataFrame from phase-1 SQL with only joins/where) and `semantic` (schema plus canonical metric definitions), plus `Chart`. The output is an `AnalysisReport` with the answer table, extra tables, Vega-Lite charts, a summary and assumptions. (`playground/analyze/`)
+- Chinook eval, 5 cases, 2026-12-09. **Both models 5/5**, including the Invoice.Total double-count trap (the semantic context's "never sum Total over line rows" rule worked):
+  | Model | Calls per case | Time per case | Cost per case |
+  |---|---|---|---|
+  | Qwen 3.8 Flash | ~9 | 44–123 s | ~$0.007 |
+  | Sonnet 5.5 | ~4 | 13–29 s | ~$0.054 |
+- Qwen's extra calls come from pandas slips (KeyError on column names, SyntaxError, a missing `import pandas`) plus the return-after-print rule. Each one is recovered, but costs a call. That makes them the main thing to target with a playbook or by pre-binding `pd`.
+- Writing canonical metric definitions into the semantic context in plain text was enough to stop the double-counting. Metrics in code (a `metrics` tool) haven't been tried yet.
+- Sample DB: Chinook v1.4.5 SQLite (`playground/data/chinook.sqlite`, 2009–2013). Phase-1 SQL is run read-only (`mode=ro`).
+
+## Report rendering
+- Blank Vega-Lite charts were caused by `"width": "container"` inside vega-embed's `div.vega-embed`, which is `display:inline-block` and so 0 px wide. The spec itself was valid. Fix with CSS `.vega-embed{width:100%}`. Verified by rendering all 15 specs in Node vega-lite and by headless-Chrome screenshots before and after. Specs can be checked offline with `vl.compile` + `vega.View(...).toSVG()`. (2026-12-09, `02_analyze_eval.py`)
+
+## Pi agent SDK (from docs.pi.dev, 2026-12-09; not run yet)
+- TypeScript/Node only (`@earendil-works/pi-coding-agent`, `createAgentSession()`). From Python, the only route is a subprocess: `pi --mode rpc` speaking JSONL.
+- No sandbox: extensions and bash "run with your full system permissions". Gate tool calls via the `tool_call` hook (`block`), and isolate with a container yourself.
+- Custom tools use TypeBox schemas. Built-ins (`read`/`bash`/`edit`/`write`/...) can be restricted (`noTools`, `setActiveTools`). There is no first-class typed final output: use a "submit result" tool with a schema.
+- Strengths: rich hooks (`context`, `tool_call`, `tool_result`, `before_agent_start`), persisted JSONL sessions, automatic compaction, AGENTS.md / skills. No subagent API: nest a `createAgentSession()` inside a tool.
+- OpenRouter is built in. vLLM via `models.json` / `pi.registerProvider` with `api: "openai-completions"`.
+
+## Hard eval v1 results (Qwen, 16 cases × 2, 2026-12-09, `out/hard_qwen3.8-flash_20261209_175633.*`)
+- **30/32 runs passed under the original checks, 32/32 after fixing two over-strict checks.** By inspection, both "failures" were honest: a `None` "Profit Margin" column labelled "Not computable", and an empty media-type table next to the exact SQL the fetch step must add. The check now looks for invented *numbers*, not column names.
+- Every hard category passed: wrong SQL from the fetch step (year mismatch, playlist fan-out duplicates), unanswerable/empty data, messy labels with duplicates and "$" prices, 269k rows, pivots, ambiguous questions, follow-ups. The `warnings` field was used correctly each time.
+- **Steps: mean 5.9, median 5, max 12** (2 = the ideal "inspect, then return"). Mean input tokens per case: ~36k.
+- **Where the wasted steps go (wasted steps per run, by cause, 32 runs):**
+  - 17× the REPL rule rejecting a `return` in a step that printed (`reject_finish_on_printed_output`).
+  - 12× **Qwen leaking its native tool-call tags** (`</parameter>`, `<tool_call>`) into the code → `SyntaxError`. Fixable deterministically with a hook that strips them before execution.
+  - ~6× pandas `KeyError` (wrong column names after reshaping) and 4× `NameError`.
+- Variance is real: the same case ranged from 7 to 12 steps across reps (`yearly_trend_top_countries`). Always run `--repeat ≥2` before trusting a step-count change.
+
+## Step-saving fixes (Qwen, 2026-12-09, `analyze/analyst.py` `Opts`/`VARIANTS`, `04_compare.py`)
+- **Adopted (`both`, now the runner default): `StripToolTags` hook + `reject_finish_on_printed_output=False`.**
+  | | Runs | Pass | Mean steps | p90 | Input tokens per run |
+  |---|---|---|---|---|---|
+  | baseline | 64 | 61/64 | 6.12 | 11 | 39.0k |
+  | both | 48 | **48/48** | **5.31** | 10 | **33.0k** |
+
+  Δ mean steps −0.82 (−13%), 95% bootstrap CI [−1.61, −0.05], stratified by case. Input tokens −15%. `SyntaxError` went from 32 to 0 and the return-after-print rejections from 25 to 0.
+- Qwen leaks more markup than `</parameter>`/`<tool_call>`: also `<invoke>`/`</invoke>` and nested ```` ```python ```` fences. Strip them at **`REPLExecEnter` with `DeleteCode`** on the parsed code. Not with `ModifyLLMResponse` on the response: JAZ needs the response's outer fence to extract the code.
+- `reject_finish_on_printed_output=False` alone was riskier. In one run (`messy` r1) the agent returned after 2 steps without reviewing its output, with a wrong answer. Together with the hook there were no failures in 48 runs, but watch this in larger evals.
+- **Noise dominates small runs:** the same case swings 2↔12 steps between runs. Single ablations with n=32 could not be told apart. Use ≥3 runs per case and a case-stratified bootstrap.
+- Can't pre-bind `pd`/`np` as inputs: input names can't be reassigned, so the agent's `import pandas as pd` would fail.
+- Remaining errors (48 runs): `KeyError` ×7 (column names after reshaping), `.dt` on string dates ×2 (SQLite returns dates as text), forbidden imports ×4 (`re`, `collections`, `time`, `Chart`). Candidate fixes: widen the import allow-list with harmless stdlib modules, parse date columns before handing `data` over (a data-type contract between the fetch and analyze nodes), and a playbook for column-name errors.
+
+## Step-saving round 2: a null result (Qwen, 2026-12-09, variant `r2`, 48 runs)
+- `r2` = `both` + harmless stdlib allow-list (`re`, `collections`, `itertools`, ...) + parsing ISO date columns before handing over `data` + two tips (check column labels after a reshape; dates are already parsed).
+- **No step gain:** 5.42 vs 5.31 mean steps. r2 − both = +0.10, 95% CI [−0.60, +0.79]. The default stays `both`.
+- Errors just moved: `.dt`-on-text errors disappeared, but new ones appeared (`import typing`, and trying to `import Chart` / `AnalysisReport`, which are injected names, not modules). Errors are now only ~0.6–0.7 per run.
+- **Key insight: the step floor is the agent's work plan, not its errors.** About 4.6 of ~5.3 steps are deliberate: inspect → compute → verify → build charts → return. Further cuts need a different plan (e.g. "inspect and compute in one step"), which is what a learned playbook / the improvement loop should discover.
+- Date parsing still belongs in the **fetch→analyze data contract** (typed columns), whatever its effect on steps.
+
+## Eval-suite lessons (2026-12-09)
+- 4 of the 5 "failures" seen so far were **test bugs, not agent bugs**: column-name checks instead of value checks, a phrase regex too narrow ("no 2016 rows"), and twice synthetic large data the agent rightly saw through (120 identical blocks → flagged as duplicates; dates shifted outside the semantic period → filtered, with a warning). **Read every failure before believing it.**
+- The agent treats `semantic.md` facts (the sales period) as rules and filters by them. That's good, but it means test data must respect them.
+- Runs save `*.pkl` with the full reports, so checks can be re-scored without LLM calls (`PYTHONPATH=playground/analyze` to unpickle).
