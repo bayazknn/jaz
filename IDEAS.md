@@ -28,6 +28,7 @@ Verified facts and results live in `LEARNINGS.md`.
 5b. ✅ Transfer test on Northwind: steps transfer (6.56 → 2.56), v1 over-dedupes without a row key → v1.1 fixes it: 36/36 NW, 48/48 Chinook
 5e. 💭 Meta-loop v2: train on BOTH datasets so the meta-agent finds such overfits itself (no human patch)
 5f. 💭 Fetch→analyze contract: every extract must select the row's unique key, with typed dates
+5g. ✅ Wide extracts (`SELECT t.*`): same correctness, but depth doesn't rise on its own (3.23→3.33); the judge's missed opportunities are the new columns, so depth must come from the playbook and skills
 5c. 💭 Harder suite: Qwen is near-ceiling on correctness; add cases where quality differs (report richness, tricky stats)
-5d. 💭 Skills library: let the meta-agent grow named data-science skill cards over several rounds (the user's direction)
+5d. 🧪 Skills library (on-demand cards via `skills.read`, `analyze/playbook.py`) + meta-loop v2 objective = depth on wide data (`07_improve_v2.py`): let the meta-agent grow named data-science skill cards over several rounds (the user's direction)
 6. 🧪 Follow-ups = same data, stateless node call with `previous` (covered in suite v2)

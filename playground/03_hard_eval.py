@@ -67,6 +67,7 @@ def main():
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--variant", default="both", choices=list(VARIANTS))
     ap.add_argument("--guidance", help="text file appended to the task as learned guidance (e.g. a playbook)")
+    ap.add_argument("--playbook", help="playbook v2 JSON (guidance + skills library), see analyze/playbook.py")
     a = ap.parse_args()
     model = SONNET if "sonnet" in a.filters else QWEN
     f = [x for x in a.filters if x != "sonnet"]
@@ -74,10 +75,15 @@ def main():
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     guidance = Path(a.guidance).read_text() if a.guidance else ""
     gtag = f"+{Path(a.guidance).stem}" if a.guidance else ""
+    skills = None
+    if a.playbook:
+        from playbook import Playbook
+        pb = Playbook.load(Path(a.playbook))
+        guidance, skills, gtag = pb.guidance(), pb.skill_dict(), f"+{Path(a.playbook).stem}"
     jobs = [(c.id, rep) for rep in range(a.repeat) for c in cases]
     results = []
     with ProcessPoolExecutor(max_workers=a.workers) as pool:
-        futs = {pool.submit(run_case, cid, model, rep, f"hard_{stamp}_{a.variant}{gtag}", a.variant, guidance): (cid, rep) for cid, rep in jobs}
+        futs = {pool.submit(run_case, cid, model, rep, f"hard_{stamp}_{a.variant}{gtag}", a.variant, guidance, skills): (cid, rep) for cid, rep in jobs}
         for fut in as_completed(futs):
             r = fut.result()
             results.append(r)

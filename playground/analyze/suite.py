@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
@@ -221,16 +221,26 @@ def messy(df: pd.DataFrame) -> pd.DataFrame:
 def large(df: pd.DataFrame) -> pd.DataFrame:
     """~270k rows: 120 blocks of the line history, each with its own quantities and its own dates,
     so no block repeats another (an earlier version replicated rows exactly, and the agent
-    rightly flagged the copies as duplicates)."""
+    rightly flagged the copies as duplicates). Each synthetic invoice gets ONE date shift, and
+    wide-extract copies ("Table.Column") are kept consistent: an earlier version left them at the
+    original values, and the agent rightly diagnosed a 120x fan-out and reverted to the real rows."""
     reps, n = 120, len(df)
     rng = np.random.default_rng(11)
     out = pd.concat([df] * reps, ignore_index=True)
     out["InvoiceLineId"] = np.arange(1, len(out) + 1)
     out["InvoiceId"] = out["InvoiceId"] + np.repeat(np.arange(reps), n) * 1_000_000
     out["Quantity"] = rng.integers(1, 5, len(out))
-    shift = pd.to_timedelta(rng.integers(-180, 180, len(out)), unit="D")
+    inv = out["InvoiceId"].unique()
+    shift_of = dict(zip(inv, rng.integers(-180, 180, len(inv))))
+    shift = pd.to_timedelta(out["InvoiceId"].map(shift_of), unit="D")
     dates = (pd.to_datetime(out["InvoiceDate"]) + shift).clip(pd.Timestamp("2009-01-01"), pd.Timestamp("2013-12-22"))
     out["InvoiceDate"] = dates.dt.strftime("%Y-%m-%d %H:%M:%S")  # stay inside the semantic sales period
+    for col in out.columns:  # wide copies mirror the mutated narrow columns
+        base = col.rsplit(".", 1)[-1]
+        if "." in col and base in ("InvoiceId", "InvoiceLineId", "Quantity", "InvoiceDate"):
+            out[col] = out[base]
+    if "Invoice.Total" in out.columns:
+        out["Invoice.Total"] = (out.UnitPrice * out.Quantity).groupby(out.InvoiceId).transform("sum").round(2)
     return out
 
 

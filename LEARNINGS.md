@@ -140,3 +140,14 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 
   v1.1 is the recommended guidance: `--guidance playground/analyze/playbooks/pb_20261209_201048_v1.1.md`.
 - Another over-strict check found: a status table with "rows with a media-type column = 0" counted as invented numbers. `no_column_like` now flags only non-zero numbers.
+
+## Wide extracts + depth judge (2026-12-09, `analyze/wide.py`, `analyze/judge.py`, `06_judge.py`)
+- `wide.py` widens each case's fetch SQL to every column of every joined table (aliased `Table.Column`, BLOBs skipped), the same questions and checks: suites `chinook_wide` / `northwind_wide`. 4→25 columns typical; the biggest NW extract is 609k rows × 27 columns, 574 MB in pandas, and still fine.
+- Depth judge = Sonnet JAZ call returning `Judgement(depth 1–5, perspectives, redundant_charts, relevance, missed_opportunities)` from a text digest of the report (tables' heads, chart marks and encodings, summary). It costs about $0.01 per run. "The same data in another chart type" counts as redundant.
+- **Wide columns alone do not deepen the analysis.** v1.1 playbook, 3 reps:
+  - Chinook depth 3.23 → 3.33. Northwind depth 3.22 → 3.25. Redundant charts 1.17 → 1.21 and 0.97 → 1.14.
+  - Charts per report stay about 2.5. Correctness stays 48/48 (after the fix below) and 36/36. Steps 2.31 → 2.58 and 2.56 → 2.36.
+  - The judge's top "missed opportunities" on wide runs are exactly the new columns: billing country, hire date, shipper delay, discount, year-over-year. The analyst sees the columns but doesn't use them, because the playbook's "2–3 steps" plan stops at the question.
+  - Files: `out/hard_*v1.1_{chinook,northwind}_wide_*.{pkl,judge.json}`, narrow `*.judge.json` alongside.
+- **Test bug found by wide data:** `large()` mutated only the narrow columns, so the wide copies (`Invoice.InvoiceDate`, `InvoiceLine.InvoiceId`, `Invoice.Total`) still held the original values. Qwen correctly diagnosed a "120x fan-out" and reverted to the real rows (2/3 failed the check). Fixed by giving one date shift per synthetic invoice, mirroring the wide copies and recomputing `Invoice.Total`: 3/3. Lesson: synthetic data must stay consistent across *every* column the extract can carry.
+- Wide out-of-scope follow-ups become partly answerable (ids like `MediaTypeId` / `SupplierID` are present), so their checks are overridden: keep the previous answer and name the gap.

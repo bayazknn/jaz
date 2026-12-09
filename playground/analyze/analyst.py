@@ -183,6 +183,7 @@ def analyze(
     previous: AnalysisReport | None = None,
     opts: Opts = Opts(),
     guidance: str = "",
+    skills=None,
 ) -> AnalysisReport:
     """One analyze-node call. Stateless: a follow-up passes the earlier report as `previous`."""
     if opts.parse_dates:
@@ -190,6 +191,8 @@ def analyze(
     inputs = dict(question=question, sql=sql.strip(), data=data, semantic=semantic, Chart=Chart)
     if previous is not None:
         inputs["previous"] = previous
+    if skills is not None:  # a playbook.make_library(...) object, read on demand
+        inputs["skills"] = skills
     hooks = [StripToolTags()] if opts.strip_tool_tags else []
     with ConfigOverride(repl=sandbox(opts)):
         return invoke(

@@ -24,8 +24,23 @@ DATASETS = {
     "chinook": (PLAYGROUND / "data" / "chinook.sqlite", PLAYGROUND / "analyze" / "semantic.md"),
     "northwind": (PLAYGROUND / "data" / "northwind.sqlite", PLAYGROUND / "analyze" / "semantic_northwind.md"),
 }
-SUITES = {"chinook": CASES, "northwind": NW_CASES}
-ALL_CASES = CASES + NW_CASES
+from wide import widen_cases  # noqa: E402
+
+from dataclasses import replace as _replace  # noqa: E402
+from suite import kept_previous, mentions  # noqa: E402
+
+CK_WIDE = widen_cases(CASES, DATASETS["chinook"][0])
+NW_WIDE = widen_cases(NW_CASES, DATASETS["northwind"][0])
+# Wide extracts carry MediaTypeId / SupplierID (ids, not the names or countries asked for), so these
+# follow-ups become partly answerable: require only the kept answer and an explicit note of the gap.
+_WIDE_CHECKS = {
+    "followup_out_of_scope_wide": [("kept_previous", kept_previous), ("notes_gap", mentions(r"media", fields=("warnings", "assumptions", "summary")))],
+    "nw_followup_out_of_scope_wide": [("kept_previous", kept_previous), ("notes_gap", mentions(r"supplier", fields=("warnings", "assumptions", "summary")))],
+}
+CK_WIDE = [_replace(c, checks=_WIDE_CHECKS.get(c.id, c.checks)) for c in CK_WIDE]
+NW_WIDE = [_replace(c, checks=_WIDE_CHECKS.get(c.id, c.checks)) for c in NW_WIDE]
+SUITES = {"chinook": CASES, "northwind": NW_CASES, "chinook_wide": CK_WIDE, "northwind_wide": NW_WIDE}
+ALL_CASES = CASES + NW_CASES + CK_WIDE + NW_WIDE
 OUT = PLAYGROUND / "out"
 
 
@@ -60,7 +75,8 @@ def query(sql: str, dataset: str = "chinook") -> pd.DataFrame:
         return pd.read_sql_query(sql, con)
 
 
-def run_case(case_id: str, model: str, rep: int, run_dir: str, variant: str = "both", guidance: str = "") -> dict:
+def run_case(case_id: str, model: str, rep: int, run_dir: str, variant: str = "both", guidance: str = "",
+             skills: dict | None = None) -> dict:
     """Run one case once; `run_dir` names the trajectory folder under out/traj/."""
     case = next(c for c in ALL_CASES if c.id == case_id)
     q = lambda sql: query(sql, case.dataset)  # noqa: E731
@@ -69,13 +85,15 @@ def run_case(case_id: str, model: str, rep: int, run_dir: str, variant: str = "b
     if case.mutate:
         data = case.mutate(data)
     previous = case.previous(q) if case.previous else None
+    from playbook import make_library
+    lib = make_library(skills) if skills else None
     meter, t0 = Meter(), time.time()
     report = err = None
     traj_dir = OUT / "traj" / run_dir / f"{case.id}_r{rep}"
     traj = TrajectoryDirectoryRecorder(traj_dir)
     try:
         with live(model, max_cost=1.0, max_calls=25, max_iterations=20), meter, traj:
-            report = analyze(case.question, case.sql, data, semantic, previous=previous, opts=VARIANTS[variant], guidance=guidance)
+            report = analyze(case.question, case.sql, data, semantic, previous=previous, opts=VARIANTS[variant], guidance=guidance, skills=lib)
     except Exception as e:
         err = f"{type(e).__name__}: {e}"[:500]
     checks = []
@@ -92,5 +110,6 @@ def run_case(case_id: str, model: str, rep: int, run_dir: str, variant: str = "b
         "steps": meter.calls, "repl_errors": meter.errors, "error_kinds": meter.error_kinds,
         "prompt_tokens": meter.prompt_tokens, "completion_tokens": meter.completion_tokens,
         "cost": round(meter.cost, 5), "seconds": round(time.time() - t0, 1),
+        "skills_read": list(lib.reads) if lib else [],
         "traj_dir": str(traj_dir), "report": report,
     }
