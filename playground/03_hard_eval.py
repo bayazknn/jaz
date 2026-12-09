@@ -9,9 +9,7 @@ Writes playground/out/hard_<model>_<stamp>.{html,json}. Cases run in parallel *p
 import argparse
 import pickle
 import json
-import sqlite3
 import sys
-import time
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime
@@ -20,79 +18,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "analyze"))
 
-from lab import *  # noqa: E402,F403
-from jaz.hooks import Hook, TrajectoryDirectoryRecorder  # noqa: E402
-
-import pandas as pd  # noqa: E402
-from analyst import VARIANTS, analyze  # noqa: E402
-from suite import CASES, Ctx  # noqa: E402
-
-HERE = Path(__file__).parent
-DB = HERE / "data" / "chinook.sqlite"
-SEMANTIC = (HERE / "analyze" / "semantic.md").read_text()
-OUT = HERE / "out"
-
-
-class Meter(Hook):
-    """Steps, REPL errors, tokens and billed cost across the invoke tree."""
-
-    def __init__(self):
-        super().__init__()
-        self.calls = self.errors = self.prompt_tokens = self.completion_tokens = 0
-        self.cost = 0.0
-        self.error_kinds: list[str] = []
-
-    def on_llm_query_complete(self, event):
-        r = event.response
-        self.calls += 1
-        self.prompt_tokens += r.prompt_tokens or 0
-        self.completion_tokens += r.completion_tokens or 0
-        self.cost += r.cost_usd or 0.0
-        return []
-
-    def on_repl_exec_complete(self, event):
-        exc = getattr(event.exec_result, "exception", None)
-        if exc is not None and type(event.exec_result).__name__ == "Continue":
-            self.errors += 1
-            self.error_kinds.append(type(exc).__name__)
-        return []
-
-
-def query(sql: str) -> pd.DataFrame:
-    with sqlite3.connect(f"file:{DB}?mode=ro", uri=True) as con:
-        return pd.read_sql_query(sql, con)
-
-
-def run_case(case_id: str, model: str, rep: int, stamp: str, variant: str = "baseline") -> dict:
-    case = next(c for c in CASES if c.id == case_id)
-    data = query(case.sql)
-    if case.mutate:
-        data = case.mutate(data)
-    previous = case.previous(query) if case.previous else None
-    meter, t0 = Meter(), time.time()
-    report = err = None
-    traj = TrajectoryDirectoryRecorder(OUT / "traj" / f"hard_{stamp}_{variant}" / f"{case.id}_r{rep}")
-    try:
-        with live(model, max_cost=1.0, max_calls=25, max_iterations=20), meter, traj:
-            report = analyze(case.question, case.sql, data, SEMANTIC, previous=previous, opts=VARIANTS[variant])
-    except Exception as e:
-        err = f"{type(e).__name__}: {e}"[:500]
-    checks = []
-    if report is not None:
-        for name, chk in case.checks:
-            try:
-                ok, detail = chk(report, Ctx(query, data, previous))
-            except Exception as e:
-                ok, detail = False, f"check crashed: {type(e).__name__}: {e}"
-            checks.append({"name": name, "ok": bool(ok), "detail": detail})
-    return {
-        "id": case.id, "category": case.category, "rep": rep, "variant": variant, "rows_in": len(data),
-        "passed": bool(checks) and all(c["ok"] for c in checks), "checks": checks, "error": err,
-        "steps": meter.calls, "repl_errors": meter.errors, "error_kinds": meter.error_kinds,
-        "prompt_tokens": meter.prompt_tokens, "completion_tokens": meter.completion_tokens,
-        "cost": round(meter.cost, 5), "seconds": round(time.time() - t0, 1),
-        "report": report,
-    }
+from evalcore import OUT, run_case  # noqa: E402
+from lab import QWEN, SONNET  # noqa: E402
+from analyst import VARIANTS  # noqa: E402
+from suite import CASES  # noqa: E402
 
 
 def render(results: list[dict], model: str, path: Path) -> None:
@@ -137,15 +66,18 @@ def main():
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--variant", default="both", choices=list(VARIANTS))
+    ap.add_argument("--guidance", help="text file appended to the task as learned guidance (e.g. a playbook)")
     a = ap.parse_args()
     model = SONNET if "sonnet" in a.filters else QWEN
     f = [x for x in a.filters if x != "sonnet"]
     cases = [c for c in CASES if not f or c.id in f or c.category in f]
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    guidance = Path(a.guidance).read_text() if a.guidance else ""
+    gtag = f"+{Path(a.guidance).stem}" if a.guidance else ""
     jobs = [(c.id, rep) for rep in range(a.repeat) for c in cases]
     results = []
     with ProcessPoolExecutor(max_workers=a.workers) as pool:
-        futs = {pool.submit(run_case, cid, model, rep, stamp, a.variant): (cid, rep) for cid, rep in jobs}
+        futs = {pool.submit(run_case, cid, model, rep, f"hard_{stamp}_{a.variant}{gtag}", a.variant, guidance): (cid, rep) for cid, rep in jobs}
         for fut in as_completed(futs):
             r = fut.result()
             results.append(r)
@@ -156,7 +88,7 @@ def main():
     results.sort(key=lambda r: (order[r["id"]], r["rep"]))
 
     OUT.mkdir(exist_ok=True)
-    tag = f'{model.split("/")[-1]}_{a.variant}'
+    tag = f'{model.split("/")[-1]}_{a.variant}{gtag}'
     render(results, model, OUT / f"hard_{tag}_{stamp}.html")
     (OUT / f"hard_{tag}_{stamp}.pkl").write_bytes(pickle.dumps(results))  # re-score later without LLM calls
     (OUT / f"hard_{tag}_{stamp}.json").write_text(json.dumps([{k: v for k, v in r.items() if k != "report"} for r in results], indent=1))

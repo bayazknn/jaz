@@ -96,3 +96,23 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 - 4 of the 5 "failures" seen so far were **test bugs, not agent bugs**: column-name checks instead of value checks, a phrase regex too narrow ("no 2016 rows"), and twice synthetic large data the agent rightly saw through (120 identical blocks → flagged as duplicates; dates shifted outside the semantic period → filtered, with a warning). **Read every failure before believing it.**
 - The agent treats `semantic.md` facts (the sales period) as rules and filters by them. That's good, but it means test data must respect them.
 - Runs save `*.pkl` with the full reports, so checks can be re-scored without LLM calls (`PYTHONPATH=playground/analyze` to unpickle).
+
+## Improvement loop #1: Sonnet meta-agent → playbook (2026-12-09, `05_improve.py`, `analyze/playbooks/pb_20261209_201048.md`)
+- Setup:
+  - The meta-agent is a JAZ `invoke` on Sonnet.
+  - Inputs, all as variables: the baseline runs with their **full traces**, a baseline summary, the analyst's task text, an `evaluate(guidance, case_ids, repeat)` tool that runs the Qwen solver in worker processes on **train cases only**, and `evals_left()`.
+  - It returns a typed `Playbook` (workflow, tips, skills, rationale). A validator rejects dataset-specific words and more than 4000 characters.
+  - The suite is split into 8 train cases and 8 holdout cases.
+- The meta-agent cost **$0.46** (11 iterations, 454k prompt tokens) and used 4 evaluate rounds (64 Qwen runs). Its own process: candidate 1 reached 2.12 steps but failed the messy case (dropped rows) → it added data-recovery tips → 16/16 passed at 2.69 steps on train.
+- **Holdout result (8 unseen cases × 3 runs vs the `both` baseline):**
+  | | Pass | Mean steps | Median | Max | Input tokens per run |
+  |---|---|---|---|---|---|
+  | baseline | 23/24 | 5.21 | 4.5 | 12 | 32.3k |
+  | playbook | **24/24** | **2.25** | 2 | 5 | **14.2k** |
+
+  Δ steps **−2.96 (−57%)**, 95% CI [−3.67, −2.25]. Cost per run unchanged (~$0.005): fewer, bigger steps.
+- What did it: **work-plan batching** ("step 1 = one big inspect+compute cell, step 2 = build + return"), not error fixes. Errors per run were unchanged (0.50). This confirms the round-2 insight that the step floor was the plan.
+- Trade-off: slightly leaner reports. Extra tables per report 2.83 → 2.04, summary 584 → 490 chars, warnings 2.83 → 2.00. Charts and assumptions unchanged, and all checks still passed. Watch for answers that are too thin.
+- Caveats: the holdout uses the same database and the same test author, so transfer to *other* databases is untested. Some tips echo our semantic context (line-level revenue vs order totals). One tip ("never print and return in the same cell") contradicts our REPL config, harmlessly.
+- Tool lesson: check the `evaluate` arguments *before* spending budget. The meta-agent first passed the `Playbook` object instead of text and burned one round. It also tried `pb.__dict__`, which the REPL blocks (no dunder attribute access).
+- Usage: `.venv/bin/python playground/03_hard_eval.py --guidance playground/analyze/playbooks/pb_20261209_201048.md ...`

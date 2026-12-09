@@ -182,6 +182,7 @@ def analyze(
     semantic: str,
     previous: AnalysisReport | None = None,
     opts: Opts = Opts(),
+    guidance: str = "",
 ) -> AnalysisReport:
     """One analyze-node call. Stateless: a follow-up passes the earlier report as `previous`."""
     if opts.parse_dates:
@@ -195,6 +196,9 @@ def analyze(
             ReturnType(AnalysisReport),
             ValidateReturn(_validate, max_failures=3),
             *hooks,
-            task=TASK + (TIPS if opts.tips else "") + (FOLLOW_UP if previous is not None else ""),
+            task=TASK
+            + (TIPS if opts.tips else "")
+            + (f"\n\nGuidance learned from past runs (follow it):\n{guidance.strip()}" if guidance.strip() else "")
+            + (FOLLOW_UP if previous is not None else ""),
             **inputs,
         )

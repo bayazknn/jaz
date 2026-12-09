@@ -24,5 +24,8 @@ Verified facts and results live in `LEARNINGS.md`.
 3. ✅ Step efficiency round 1: tag-strip hook + allow return-after-print → −13% steps, −15% tokens, 48/48 (see LEARNINGS)
 3b. 🪦 Round 2 (stdlib allow-list, date parsing, tips): no step gain (+0.10, CI [−0.60, +0.79]). The step floor is the agent's work plan, not errors → hand over to the improvement loop.
 4. 💭 Memory: case memory object (past question → working code), searched in code by the agent
-5. 💭 Offline improvement loop: meta-agent `invoke` reads trajectories, proposes playbook, re-runs eval via recursion, gated
+5. ✅ Improvement loop #1: Sonnet meta-agent playbook → holdout steps −57% (5.21 → 2.25), 24/24 (see LEARNINGS)
+5b. 💭 Transfer test: same playbook on a *different* database (e.g. Northwind) + new semantic context. Does it generalize?
+5c. 💭 Harder suite: Qwen is near-ceiling on correctness; add cases where quality differs (report richness, tricky stats)
+5d. 💭 Skills library: let the meta-agent grow named data-science skill cards over several rounds (the user's direction)
 6. 🧪 Follow-ups = same data, stateless node call with `previous` (covered in suite v2)
