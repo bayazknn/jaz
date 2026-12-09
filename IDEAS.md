@@ -26,9 +26,10 @@ Verified facts and results live in `LEARNINGS.md`.
 4. 💭 Memory: case memory object (past question → working code), searched in code by the agent
 5. ✅ Improvement loop #1: Sonnet meta-agent playbook → holdout steps −57% (5.21 → 2.25), 24/24 (see LEARNINGS)
 5b. ✅ Transfer test on Northwind: steps transfer (6.56 → 2.56), v1 over-dedupes without a row key → v1.1 fixes it: 36/36 NW, 48/48 Chinook
-5e. 💭 Meta-loop v2: train on BOTH datasets so the meta-agent finds such overfits itself (no human patch)
+5e. ✅ Meta-loop v2 (both DBs, wide, depth objective): holdout depth +0.24 [CI +0.05,+0.45], redundant charts −0.36, steps flat, $0.72 meta. Next: follow-up keep-previous tip; round 2 seeded from v2 to grow the library.
+5e-old. Meta-loop v2: train on BOTH datasets so the meta-agent finds such overfits itself (no human patch)
 5f. 💭 Fetch→analyze contract: every extract must select the row's unique key, with typed dates
 5g. ✅ Wide extracts (`SELECT t.*`): same correctness, but depth doesn't rise on its own (3.23→3.33); the judge's missed opportunities are the new columns, so depth must come from the playbook and skills
 5c. 💭 Harder suite: Qwen is near-ceiling on correctness; add cases where quality differs (report richness, tricky stats)
-5d. 🧪 Skills library (on-demand cards via `skills.read`, `analyze/playbook.py`) + meta-loop v2 objective = depth on wide data (`07_improve_v2.py`): let the meta-agent grow named data-science skill cards over several rounds (the user's direction)
+5d. ✅ Skills library (on-demand cards via `skills.read`, `analyze/playbook.py`) + meta-loop v2 objective = depth on wide data (`07_improve_v2.py`): let the meta-agent grow named data-science skill cards over several rounds (the user's direction)
 6. 🧪 Follow-ups = same data, stateless node call with `previous` (covered in suite v2)

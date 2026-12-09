@@ -151,3 +151,22 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
   - Files: `out/hard_*v1.1_{chinook,northwind}_wide_*.{pkl,judge.json}`, narrow `*.judge.json` alongside.
 - **Test bug found by wide data:** `large()` mutated only the narrow columns, so the wide copies (`Invoice.InvoiceDate`, `InvoiceLine.InvoiceId`, `Invoice.Total`) still held the original values. Qwen correctly diagnosed a "120x fan-out" and reverted to the real rows (2/3 failed the check). Fixed by giving one date shift per synthetic invoice, mirroring the wide copies and recomputing `Invoice.Total`: 3/3. Lesson: synthetic data must stay consistent across *every* column the extract can carry.
 - Wide out-of-scope follow-ups become partly answerable (ids like `MediaTypeId` / `SupplierID` are present), so their checks are overridden: keep the previous answer and name the gap.
+
+## Meta-loop v2: skills library + depth objective (2026-12-10, `07_improve_v2.py`, `08_holdout_v2.py`, `analyze/playbook.py`)
+- Setup:
+  - The playbook has two parts. `workflow` + `tips` go in the prompt. A **skills library** of `SkillCard(when, body)` is given to the analyst as a `skills` object; its class docstring is the catalog, and the analyst calls `skills.read(name)` on demand.
+  - Qwen reads the relevant cards by itself: 2 of 3 in a smoke run, and about 30 reads per card across 42 holdout runs.
+  - The meta-agent (Sonnet) optimizes **depth** (the judge) under two constraints: correctness and about 3.5 steps or fewer.
+  - It trains on 14 **wide** cases from both databases (Chinook + Northwind) and is held out on the other 14.
+  - A validator blocks dataset terms, more than 4000 prompt characters, more than 12 cards, and cards over 1500 characters.
+- The run took 4 evals and 11 meta steps. **Meta cost $0.72** (Sonnet), plus Qwen and judge calls in each eval.
+  - Path: the first version had the most depth (4.14) but 4.0 steps from error-burning. Error-avoidance tips and reading cards inside the inspect cell brought it back to 2.64 steps.
+  - Its new cards are `analysis-angles` (6 angle types: trend, segment, mix, drivers, distribution, drilldown) and `chart-no-redundancy` (no two charts share x-dimension + measure; ban bar + pie of the same groups).
+  - Result: `analyze/playbooks/pb_v2_20261209_231428.json` + `skills_v2_*/`.
+- **Holdout, 14 unseen wide cases × 3, seed vs learned:**
+  - Depth 3.29 → **3.52** (Δ +0.24, 95% CI [+0.05, +0.45]).
+  - Redundant charts 1.12 → **0.76** (Δ −0.36, CI [−0.74, 0.00]).
+  - Perspectives 4.74 → 5.24. Steps 3.05 → 2.88 (CI includes 0). Pass 42/42 → 41/42.
+  - File: `out/holdout_v2_20261210_003206/`.
+- The one failure was real. In `nw_followup_out_of_scope_wide` (1/3) the follow-up rebuilt the answer table from raw data instead of keeping `previous.answer_table`, and the values drifted. Next tip candidate: "in follow-ups, reuse previous.answer_table unchanged".
+- Ceiling cases: the empty or unanswerable cases stay at depth 1–1.3 whatever the playbook. That's right, and it lowers the means.
