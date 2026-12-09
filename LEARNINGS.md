@@ -116,3 +116,27 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 - Caveats: the holdout uses the same database and the same test author, so transfer to *other* databases is untested. Some tips echo our semantic context (line-level revenue vs order totals). One tip ("never print and return in the same cell") contradicts our REPL config, harmlessly.
 - Tool lesson: check the `evaluate` arguments *before* spending budget. The meta-agent first passed the `Playbook` object instead of text and burned one round. It also tried `pb.__dict__`, which the REPL blocks (no dunder attribute access).
 - Usage: `.venv/bin/python playground/03_hard_eval.py --guidance playground/analyze/playbooks/pb_20261209_201048.md ...`
+
+## Transfer test: Chinook-trained playbook on Northwind (2026-12-09, `analyze/suite_northwind.py`, `semantic_northwind.md`)
+- Northwind (extended jpwhite3 build): 16k orders, 609k lines, 2012–2023. Mixed date formats (830 date-only, 15,452 with a time), 21 unshipped orders, rare discounts (mostly 2016–2018), ~37 lines per order. Download: `https://github.com/jpwhite3/northwind-SQLite3/raw/main/dist/northwind.db`.
+- 12 cases in the same categories, with new traps: discount-adjusted net revenue, order-level `Freight` repeated over lines, `EmployeeTerritories` fan-out, mixed date formats, extracts of 2k–609k rows. Checks were verified against hand-built correct answers (naive freight and no-discount answers fail as intended).
+- **Steps transfer fully:** baseline 6.56 → playbook 2.72 mean steps (Δ −3.83, 95% CI [−4.44, −3.22]), input tokens 46.0k → 18.7k. Cost per run slightly higher ($0.0058 → $0.0074): bigger cells, more output.
+- **Correctness after fixing test bugs: baseline 34/36, playbook 33/36.**
+  - Test bugs: an ambiguous "lately" question checked values instead of ranking (now `keys_present`; every run had the same top 3); a case-sensitive chart regex; a row-count limit that rejected "others" and total rows.
+  - **Real negative transfer:** the playbook's "check full-row duplicates / drop exact duplicates" tip (learned on Chinook's injected duplicates) made the agent drop *legitimate* lines when the extract had no unique key (no `ProductID` selected): 3 of 36 runs, vs 1 of 36 in the baseline. Northwind's lines are unique on (OrderID, ProductID).
+  - Baseline-only soft failure: a revenue column labelled "gross-profit proxy" under a profit question (numbers under a profit-named column).
+- **Fix (playbook v1.1, `pb_20261209_201048_v1.1.md`):** "only de-duplicate on a unique row key; without one, identical rows can be real — keep them and ask the fetch step for the key". On the affected cases: Northwind 12/12 (after the row-count fix), and the Chinook cases that *need* de-duplication still 9/9. In one run the agent kept 658 look-alike rows, quantified the ~$366k at stake and asked for `od.ProductID`.
+- Lessons:
+  - A playbook learned on one dataset carries over its *process* (batching) but can overfit its *heuristics* (aggressive de-duplication). Validate every playbook on a second dataset before adopting it.
+  - The fetch→analyze contract should require the row's unique key in every extract.
+  - Again, 4 of 7 "failures" were test bugs: read every failure.
+- **Final, all runs re-scored with the current checks (3 runs per case):**
+  | Suite | Version | Pass | Mean steps | Max | Input tokens | $ per run |
+  |---|---|---|---|---|---|---|
+  | Northwind | baseline (`both`) | 34/36 | 6.56 | 15 | 46.0k | 0.0058 |
+  | Northwind | playbook v1 | 33/36 | 2.72 | 6 | 18.7k | 0.0074 |
+  | Northwind | **playbook v1.1** | **36/36** | **2.56** | 5 | 18.3k | 0.0056 |
+  | Chinook (all 16) | **playbook v1.1** | **48/48** | **2.31** | 5 | 13.9k | 0.0053 |
+
+  v1.1 is the recommended guidance: `--guidance playground/analyze/playbooks/pb_20261209_201048_v1.1.md`.
+- Another over-strict check found: a status table with "rows with a media-type column = 0" counted as invented numbers. `no_column_like` now flags only non-zero numbers.

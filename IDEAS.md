@@ -25,7 +25,9 @@ Verified facts and results live in `LEARNINGS.md`.
 3b. 🪦 Round 2 (stdlib allow-list, date parsing, tips): no step gain (+0.10, CI [−0.60, +0.79]). The step floor is the agent's work plan, not errors → hand over to the improvement loop.
 4. 💭 Memory: case memory object (past question → working code), searched in code by the agent
 5. ✅ Improvement loop #1: Sonnet meta-agent playbook → holdout steps −57% (5.21 → 2.25), 24/24 (see LEARNINGS)
-5b. 💭 Transfer test: same playbook on a *different* database (e.g. Northwind) + new semantic context. Does it generalize?
+5b. ✅ Transfer test on Northwind: steps transfer (6.56 → 2.56), v1 over-dedupes without a row key → v1.1 fixes it: 36/36 NW, 48/48 Chinook
+5e. 💭 Meta-loop v2: train on BOTH datasets so the meta-agent finds such overfits itself (no human patch)
+5f. 💭 Fetch→analyze contract: every extract must select the row's unique key, with typed dates
 5c. 💭 Harder suite: Qwen is near-ceiling on correctness; add cases where quality differs (report richness, tricky stats)
 5d. 💭 Skills library: let the meta-agent grow named data-science skill cards over several rounds (the user's direction)
 6. 🧪 Follow-ups = same data, stateless node call with `previous` (covered in suite v2)

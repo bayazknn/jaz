@@ -18,9 +18,14 @@ from lab import live  # noqa: E402
 
 from analyst import VARIANTS, analyze  # noqa: E402
 from suite import CASES, Ctx  # noqa: E402
+from suite_northwind import CASES as NW_CASES  # noqa: E402
 
-DB = PLAYGROUND / "data" / "chinook.sqlite"
-SEMANTIC = (PLAYGROUND / "analyze" / "semantic.md").read_text()
+DATASETS = {
+    "chinook": (PLAYGROUND / "data" / "chinook.sqlite", PLAYGROUND / "analyze" / "semantic.md"),
+    "northwind": (PLAYGROUND / "data" / "northwind.sqlite", PLAYGROUND / "analyze" / "semantic_northwind.md"),
+}
+SUITES = {"chinook": CASES, "northwind": NW_CASES}
+ALL_CASES = CASES + NW_CASES
 OUT = PLAYGROUND / "out"
 
 
@@ -49,37 +54,40 @@ class Meter(Hook):
         return []
 
 
-def query(sql: str) -> pd.DataFrame:
-    with sqlite3.connect(f"file:{DB}?mode=ro", uri=True) as con:
+def query(sql: str, dataset: str = "chinook") -> pd.DataFrame:
+    db = DATASETS[dataset][0]
+    with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as con:
         return pd.read_sql_query(sql, con)
 
 
 def run_case(case_id: str, model: str, rep: int, run_dir: str, variant: str = "both", guidance: str = "") -> dict:
     """Run one case once; `run_dir` names the trajectory folder under out/traj/."""
-    case = next(c for c in CASES if c.id == case_id)
-    data = query(case.sql)
+    case = next(c for c in ALL_CASES if c.id == case_id)
+    q = lambda sql: query(sql, case.dataset)  # noqa: E731
+    semantic = DATASETS[case.dataset][1].read_text()
+    data = q(case.sql)
     if case.mutate:
         data = case.mutate(data)
-    previous = case.previous(query) if case.previous else None
+    previous = case.previous(q) if case.previous else None
     meter, t0 = Meter(), time.time()
     report = err = None
     traj_dir = OUT / "traj" / run_dir / f"{case.id}_r{rep}"
     traj = TrajectoryDirectoryRecorder(traj_dir)
     try:
         with live(model, max_cost=1.0, max_calls=25, max_iterations=20), meter, traj:
-            report = analyze(case.question, case.sql, data, SEMANTIC, previous=previous, opts=VARIANTS[variant], guidance=guidance)
+            report = analyze(case.question, case.sql, data, semantic, previous=previous, opts=VARIANTS[variant], guidance=guidance)
     except Exception as e:
         err = f"{type(e).__name__}: {e}"[:500]
     checks = []
     if report is not None:
         for name, chk in case.checks:
             try:
-                ok, detail = chk(report, Ctx(query, data, previous))
+                ok, detail = chk(report, Ctx(q, data, previous))
             except Exception as e:
                 ok, detail = False, f"check crashed: {type(e).__name__}: {e}"
             checks.append({"name": name, "ok": bool(ok), "detail": detail})
     return {
-        "id": case.id, "category": case.category, "rep": rep, "variant": variant, "rows_in": len(data),
+        "id": case.id, "dataset": case.dataset, "category": case.category, "rep": rep, "variant": variant, "rows_in": len(data),
         "passed": bool(checks) and all(c["ok"] for c in checks), "checks": checks, "error": err,
         "steps": meter.calls, "repl_errors": meter.errors, "error_kinds": meter.error_kinds,
         "prompt_tokens": meter.prompt_tokens, "completion_tokens": meter.completion_tokens,

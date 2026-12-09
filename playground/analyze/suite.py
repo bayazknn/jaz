@@ -38,6 +38,7 @@ class Case:
     checks: list[tuple[str, Check]]
     mutate: Callable[[pd.DataFrame], pd.DataFrame] | None = None
     previous: Callable[[Query], AnalysisReport] | None = None
+    dataset: str = "chinook"
 
 
 # ---------- check helpers ----------
@@ -78,6 +79,16 @@ def table_match(truth_fn: Callable[[Ctx], pd.DataFrame], where="answer", tol=0.0
     return check
 
 
+def keys_present(truth_fn: Callable[[Ctx], pd.DataFrame], where="any") -> Check:
+    """All truth keys appear in some column of a table (ranking check, values free). For ambiguous
+    questions whose metric window is a legitimate choice, e.g. "lately"."""
+    def check(r, ctx):
+        want = {_norm(k) for k in truth_fn(ctx)["key"]}
+        best = max((len(want & set(t[c].map(_norm))) for t in _tables(r, where) for c in t.columns), default=0)
+        return best == len(want), f"{best}/{len(want)} truth keys present"
+    return check
+
+
 def sql_truth(sql: str) -> Callable[[Ctx], pd.DataFrame]:
     return lambda ctx: ctx.query(sql)
 
@@ -107,11 +118,11 @@ def mentions(*patterns: str, fields=("warnings",)) -> Check:
 
 
 def no_column_like(pattern: str) -> Check:
-    """No *invented values* under a matching column. Placeholder columns (all null) or labels are fine."""
+    """No *invented values* under a matching column. Placeholder columns (null/zero) or labels are fine."""
     def check(r, ctx):
         bad = [(name, c) for name, t in [("answer", r.answer_table), *r.extra_tables.items()]
                for c in t.columns if re.search(pattern, str(c), re.I)
-               and pd.to_numeric(t[c], errors="coerce").notna().any()]
+               and (pd.to_numeric(t[c], errors="coerce").fillna(0) != 0).any()]  # zeros/counts of 0 = honest status
         return not bad, f"invented numbers under {bad}" if bad else "no invented numbers"
     return check
 
@@ -121,9 +132,13 @@ def has_charts(n=1) -> Check:
 
 
 def kept_previous(r, ctx):
+    """The previous answer (first text column → first numeric column) is still in some table."""
     p = ctx.previous
-    truth = p.answer_table.rename(columns={"Genre": "key", "Revenue ($)": "value"})[["key", "value"]]
-    f = max((_match_frac(t, truth, 0.011) for t in _tables(r, "any")), default=0.0)
+    t = p.answer_table
+    key = next(c for c in t.columns if not pd.api.types.is_numeric_dtype(t[c]))
+    val = next(c for c in t.columns if pd.api.types.is_numeric_dtype(t[c]))
+    truth = t.rename(columns={key: "key", val: "value"})[["key", "value"]]
+    f = max((_match_frac(x, truth, 0.011) for x in _tables(r, "any")), default=0.0)
     return f == 1.0 and len(r.charts) >= len(p.charts), f"previous answer kept {f:.0%}, charts {len(p.charts)}→{len(r.charts)}"
 
 
@@ -134,7 +149,7 @@ def chart_with(pattern: str, min_points=1) -> Check:
             spec = json.dumps(c.vega_lite, default=str)
             vals = (c.vega_lite.get("data") or {}).get("values") or []
             n = len(vals) or sum(len((l.get("data") or {}).get("values") or []) for l in c.vega_lite.get("layer", []))
-            if re.search(pattern, spec) and n >= min_points:
+            if re.search(pattern, spec, re.I) and n >= min_points:
                 return True, f"chart {c.title!r} has {n} points"
         return False, f"no chart matching /{pattern}/ with >= {min_points} points"
     return check

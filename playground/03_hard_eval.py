@@ -18,10 +18,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "analyze"))
 
-from evalcore import OUT, run_case  # noqa: E402
+from evalcore import ALL_CASES, OUT, SUITES, run_case  # noqa: E402
 from lab import QWEN, SONNET  # noqa: E402
 from analyst import VARIANTS  # noqa: E402
-from suite import CASES  # noqa: E402
 
 
 def render(results: list[dict], model: str, path: Path) -> None:
@@ -29,7 +28,7 @@ def render(results: list[dict], model: str, path: Path) -> None:
     for r in results:
         badge = "✅" if r["passed"] else "❌"
         parts.append(f"<section><h2>{badge} {escape(r['id'])} <small>[{r['category']}] r{r['rep']}</small></h2>")
-        case = next(c for c in CASES if c.id == r["id"])
+        case = next(c for c in ALL_CASES if c.id == r["id"])
         parts.append(f"<p class=q>{escape(case.question)}</p><p class=meta>{r['rows_in']} rows in · {r['steps']} steps · "
                      f"{r['repl_errors']} REPL errors {escape(str(r['error_kinds']))} · {r['prompt_tokens']:,} in tok · ${r['cost']:.4f}</p>")
         parts.append("<ul>" + "".join(f"<li>{'✓' if c['ok'] else '✗'} <b>{escape(c['name'])}</b>: {escape(c['detail'])}</li>" for c in r["checks"]) + "</ul>")
@@ -64,13 +63,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("filters", nargs="*")
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--suite", default="chinook", choices=list(SUITES))
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--variant", default="both", choices=list(VARIANTS))
     ap.add_argument("--guidance", help="text file appended to the task as learned guidance (e.g. a playbook)")
     a = ap.parse_args()
     model = SONNET if "sonnet" in a.filters else QWEN
     f = [x for x in a.filters if x != "sonnet"]
-    cases = [c for c in CASES if not f or c.id in f or c.category in f]
+    cases = [c for c in SUITES[a.suite] if not f or c.id in f or c.category in f]
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     guidance = Path(a.guidance).read_text() if a.guidance else ""
     gtag = f"+{Path(a.guidance).stem}" if a.guidance else ""
@@ -84,11 +84,11 @@ def main():
             fails = [c["name"] for c in r["checks"] if not c["ok"]]
             print(f"{'PASS' if r['passed'] else 'FAIL'} {r['id']:28} r{r['rep']} steps={r['steps']:>2} "
                   f"errs={r['repl_errors']}" + (f" failed={fails}" if fails else "") + (f" ERROR {r['error'][:150]}" if r["error"] else ""), flush=True)
-    order = {c.id: i for i, c in enumerate(CASES)}
+    order = {c.id: i for i, c in enumerate(ALL_CASES)}
     results.sort(key=lambda r: (order[r["id"]], r["rep"]))
 
     OUT.mkdir(exist_ok=True)
-    tag = f'{model.split("/")[-1]}_{a.variant}{gtag}'
+    tag = f'{model.split("/")[-1]}_{a.variant}{gtag}' + ("" if a.suite == "chinook" else f"_{a.suite}")
     render(results, model, OUT / f"hard_{tag}_{stamp}.html")
     (OUT / f"hard_{tag}_{stamp}.pkl").write_bytes(pickle.dumps(results))  # re-score later without LLM calls
     (OUT / f"hard_{tag}_{stamp}.json").write_text(json.dumps([{k: v for k, v in r.items() if k != "report"} for r in results], indent=1))
