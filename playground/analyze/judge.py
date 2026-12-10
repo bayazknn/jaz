@@ -33,6 +33,9 @@ class Judgement:
     - `relevance` (1–5): how well the extra analysis serves the user's question.
     - `missed_opportunities`: the most valuable angles the available columns allowed but the
       report did not use (max 3, short phrases).
+    - `chart_fit` (1–5): do the chart forms fit their jobs? (ranking → sorted bars, trend → line over
+      ordered time, pivot → heatmap or few-series lines, relationship → scatter; no pies of many
+      slices, no dual axes, no more than ~8 colors, titles state the takeaway). 3 if there are no charts.
     """
 
     depth: int
@@ -40,6 +43,7 @@ class Judgement:
     redundant_charts: int
     relevance: int
     missed_opportunities: list[str] = field(default_factory=list)
+    chart_fit: int = 3
 
 
 def _table(t: pd.DataFrame, n: int) -> str:
@@ -56,7 +60,8 @@ def digest(report) -> str:
         marks = [(lyr.get("mark") or {}).get("type") if isinstance(lyr.get("mark"), dict) else lyr.get("mark") for lyr in layers]
         enc = {k: v.get("field") for lyr in layers for k, v in (lyr.get("encoding") or {}).items() if isinstance(v, dict) and v.get("field")}
         vals = (spec.get("data") or {}).get("values") or (layers[0].get("data") or {}).get("values") or []
-        parts.append(f"CHART '{c.title}': marks={marks} encoding={enc} points={len(vals)}")
+        types = {k: v.get("type") for lyr in layers for k, v in (lyr.get("encoding") or {}).items() if isinstance(v, dict) and v.get("type")}
+        parts.append(f"CHART '{c.title}': marks={marks} encoding={enc} types={types} points={len(vals)}")
     parts.append(f"SUMMARY: {report.summary}")
     if report.warnings:
         parts.append("WARNINGS: " + " | ".join(report.warnings))

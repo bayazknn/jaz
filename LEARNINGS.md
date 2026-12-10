@@ -202,3 +202,13 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
   - Between-round variance on the same config is about ±0.4 steps per database. Two runs per case can't resolve differences under about 0.5 steps.
 - Check-harness bug: `_tables` crashed on `reset_index` when the index name was also a column (Month as both). Fixed (`suite._flat`); the rescored run passes.
 - Side-by-side page: `out/compare_v2_vs_v21_wide.html`. Files: `out/hard_*v21+pb_v2.1_{chinook,northwind}_wide_20261210_{094701,101047,103410,105748}.*`.
+
+## v2.2: chart style in code, chart form as a skill, data profile in the prompt (2026-12-10, variant `v22`, `analyze/playbooks/pb_v2.2.json`)
+- **Style is now in code, not in the prompt.** `analyze/theme.py` `apply_theme` removes whatever styling the agent wrote and applies one theme (dataviz reference palette in fixed order, one-hue sequential, hairline grid, 4px bar ends, 2px lines, tooltips, full width). Agent tokens go to form and content only. Preview: `out/theme_preview.html`.
+- **Form is taught by the `chart-forms` card** (`analyze/skills_v22/`). Qwen reads it on its own. The judge's chart fit rose 3.56→3.78 (CK) and 3.42→3.62 (NW).
+- **Chart lint in the validator** (dual axis, pie with >6 slices, >8 colors, one-bar chart, fields missing from the data) fired only 2× per suite, so its step cost is ~0. Offline on the 143 v2.1 charts it flagged 9.
+- **A deterministic data profile in the prompt** (`analyze/dataprofile.py`: roles, row key, near-unique/fan-out keys, numbers stored as text, duplicate columns) is the big step win. NW steps went 4.04→**2.42** (p90 7→3, max 13→8), with prompt tokens 31k→19k. CK went 2.72→2.56. REPL errors went 19→6 (NW). Don't name the module `profile.py`: it shadows the stdlib module.
+- Pass rate: 31/32 + 24/24 (v2.1 was 32/32 + 23/24). The one fail (`messy_genre_revenue_wide`) had a correct, de-duplicated answer, but the summary said "reconciled total" with no "duplicate" in warnings. That is a reporting miss, not an analysis one.
+- **Depth is flat** (3.59→3.56 CK, 3.46→3.46 NW). Style and profile buy speed and chart quality, not depth. Depth still has to come from prompts and skills.
+- The fetch→analyze contract is written down in `analyze/CONTRACT.md`.
+- Files: `out/hard_qwen3.8-flash_v22+pb_v2.2_{chinook_wide_20261210_113046,northwind_wide_20261210_120450}.*`; side by side: `out/review_v21_vs_v22_wide.html`.

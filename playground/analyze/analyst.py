@@ -160,6 +160,9 @@ class Opts:
     tips: bool = False  # append TIPS to the task
     keep_previous: bool = False  # follow-ups: build on copies of `previous` (prompt) + guard in the validator
     normalize_columns: bool = False  # "Table.Column" -> "Column" where the bare name is unique
+    profile: bool = False  # put a deterministic data profile (roles, ranges, row key) in the prompt
+    chart_lint: bool = False  # reject chart-form mistakes (dual axis, pie > 6, > 8 colors, missing fields)
+    theme: bool = False  # strip agent styling from charts and apply the design theme (after return)
 
 
 VARIANTS = {
@@ -169,6 +172,8 @@ VARIANTS = {
     "both": Opts(strip_tool_tags=True, reject_return_after_print=False),
     "keep": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True),
     "v21": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True),
+    "v22": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True,
+                profile=True, chart_lint=True, theme=True),
     "r2": Opts(strip_tool_tags=True, reject_return_after_print=False, extra_stdlib=True, parse_dates=True, tips=True),
 }
 
@@ -257,18 +262,34 @@ def analyze(
         _validate(report)
         if guard is not None:
             guard(report)
+        if opts.chart_lint:
+            from theme import lint_chart
+            new = report.charts[len(previous.charts):] if previous is not None and opts.keep_previous else report.charts
+            problems = [p for c in new for p in lint_chart(c.title, c.vega_lite)]
+            if problems:
+                raise ValueError("fix these charts (form only; styling is applied by the system):\n- " + "\n- ".join(problems[:6]))
     if skills is not None:  # a playbook.make_library(...) object, read on demand
         inputs["skills"] = skills
     hooks = [StripToolTags()] if opts.strip_tool_tags else []
+    profile_txt = ""
+    if opts.profile:
+        from dataprofile import profile as _profile
+        profile_txt = ("\n\nData profile of `data` (computed by the system; trust it, no need to re-inspect "
+                       "dtypes/nulls/ranges; column names are exact):\n" + _profile(data))
     with ConfigOverride(repl=sandbox(opts)):
-        return invoke(
+        report = invoke(
             ReturnType(AnalysisReport),
             ValidateReturn(validator, max_failures=3),
             *hooks,
             task=TASK
+            + profile_txt
             + (TIPS if opts.tips else "")
             + (f"\n\nGuidance learned from past runs (follow it):\n{guidance.strip()}" if guidance.strip() else "")
             + (FOLLOW_UP if previous is not None else "")
             + (FOLLOW_UP_KEEP if previous is not None and opts.keep_previous else ""),
             **inputs,
         )
+    if opts.theme:
+        from theme import apply_theme
+        report.charts = [Chart(title=c.title, vega_lite=apply_theme(c.vega_lite)) for c in report.charts]
+    return report

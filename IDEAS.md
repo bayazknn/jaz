@@ -27,6 +27,7 @@ Verified facts and results live in `LEARNINGS.md`.
 5. ✅ Improvement loop #1: Sonnet meta-agent playbook → holdout steps −57% (5.21 → 2.25), 24/24 (see LEARNINGS)
 5b. ✅ Transfer test on Northwind: steps transfer (6.56 → 2.56), v1 over-dedupes without a row key → v1.1 fixes it: 36/36 NW, 48/48 Chinook
 5e. ✅ Meta-loop v2 (both DBs, wide, depth objective): holdout depth +0.24 [CI +0.05,+0.45], redundant charts −0.36, steps flat, $0.72 meta. Next: follow-up keep-previous tip; round 2 seeded from v2 to grow the library.
+5i. ✅ v2.2 (style in code + chart-forms card + chart lint + data profile in the prompt): NW steps 4.04→2.42, chart fit +0.2, depth flat. Next: depth-focused skill cards (driver decomposition, period-over-period, segment contrast) and a 'cleaning must be stated in warnings' check in the validator; the fetch agent following CONTRACT.md.
 5h. ✅ v2.1 (56/56 ×2, depth ≈3.5–3.7, NW +1 step vs v1.1). Next: meta-loop round 2 from v2.1 with a step penalty; a `depth` knob (quick vs deep) per request. Was: v2.1: column-name robustness (KeyErrors on Table.Column) + "no proxy metric as the answer when the measure is missing"; then meta-loop round 2 seeded from v2.1
 5e-old. Meta-loop v2: train on BOTH datasets so the meta-agent finds such overfits itself (no human patch)
 5f. 💭 Fetch→analyze contract: every extract must select the row's unique key, with typed dates
