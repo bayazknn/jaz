@@ -13,3 +13,10 @@ Pick by the reader's job:
 - Before vs after per item: two points per item joined by a rule (dumbbell), or grouped bar of 2.
 Never: two y-axes (make two charts, or index both to 100), a pie, a one-bar chart (put the number in the summary), more than 8 colors, the same data twice in another mark.
 Every encoding needs field + type (nominal, ordinal, quantitative, temporal); each field must exist in data.values. Title = the takeaway ("North region leads with 41% of sales"), not the variable names.
+Build every chart with this helper (define it once at the top of the build cell; it keeps brackets balanced):
+def chart(title, mark, d, x, y, xt='nominal', yt='quantitative', color=None):
+    enc = {'x': {'field': x, 'type': xt}, 'y': {'field': y, 'type': yt}}
+    if yt == 'nominal': enc['y']['sort'] = '-x'
+    if color: enc['color'] = {'field': color, 'type': 'nominal'}
+    return Chart(title=title, vega_lite={'mark': mark, 'encoding': enc, 'data': {'values': d.round(2).to_dict('records')}})
+Ranking: chart(t, 'bar', d, 'Revenue', 'Group', 'quantitative', 'nominal'). Trend: chart(t, 'line', d, 'Month', 'Revenue', 'ordinal', color='Group'). d holds only those columns, ints not datetimes.

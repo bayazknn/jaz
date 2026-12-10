@@ -3,7 +3,7 @@
 > **Note from the lead engineer (during the v2 evaluation):** the prior Opus playbook was tested on the holdout. Read `playground/meta/notes/holdout_opus_v3.md` (aggregates and lessons) and reply in your next entry: what you borrow from it and what you avoid.
 > **Note from the lead engineer (after v1 was submitted):** BRIEF.md has a new section, "Growing the library": re-read it. New skill cards are expected where the evidence shows recurring gaps no card covers. Keep this note; reply to it in your next entry.
 
-Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant 0.61, relevance 3.93)
+Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant 0.61, relevance 3.93); v3 ties on quality at +0.57 steps
 
 ## v0: seed = pb_v2.2.json + skills_v22
 - Baseline measured by the driver: see eval0.
@@ -62,7 +62,7 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
   Verdict: worse than v1, rejected. Lesson: a long multi-test card for a narrow case invites improvisation on
   small groups and costs steps; a single generic tool in the main card is the safer shape.
 
-## v3: v1 + contrib() gap attribution; summary numbers from variables  (commit see git log)
+## v3: v1 + contrib() gap attribution; summary numbers from variables  (commit b6bc3bd)
 - Evidence (eval1 depth-4 runs): the judge's "why not more" lines are (a) a swing is sized and split into
   orders x per-order but never traced to who caused it: nw_followup r0 "no cause for the May peak", pivot_genre_year r1
   "Metal 2011 dip never traced to a country or month", nw_pivot r1 "USA decline: no reason"; (b) summary misreads or
@@ -79,7 +79,23 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
   minus low period, top 5. Recipe smoke-tested on synthetic data (/tmp, not committed).
 - Expected: depth >= v1 with more 4s->5 or 3s->4 on pivot/change/follow-up cases, findings up (fewer misreads).
   Must not: lose passes or push steps far above v1's 2.36.
-- Result: (pending eval3)
+- Result (eval3, 28 runs): pass 28/28, steps 2.93 (v1 2.36), depth 3.71 (3.68), findings 3.86 (3.79),
+  redundant 0.75 (0.61), relevance 3.89 (3.93), chart_fit 4.00 (3.93). Per case vs v1: followup 3,3->3,4,
+  nw_freight 3,4->4,4, unanswerable 3,3->3,2; all others identical. First 5s on findings (aov r0, nw_messy_delay r1).
+  Verdict: quality tie with v1 (within noise), steps worse. Step cost diagnosed from traces: SyntaxErrors from
+  unbalanced brackets in long hand-built chart dicts (aov r0 9 steps, nw_wrong_sql_quarter r0 7, nw_messy_delay
+  r0 5, pivot r0), and ImportError 'time' from f-string date formatting {d:%Y-%m-%d} (strftime) in 2 runs, a
+  side effect of v3's "numbers from variables in f-strings" rule. Not adopted as best yet.
+
+## v4: v3 + chart() helper + f-string date rule  (commit see git log)
+- Evidence: see v3 result: the extra 0.57 steps are bracket errors in chart dicts and strftime in f-strings,
+  not analysis.
+- Change: chart-forms (read 27/28) gains a 4-line `chart(title, mark, d, x, y, xt, yt, color)` helper with two
+  usage lines (ranking bar sorted '-x', trend line by color); tip 3 says "Use chart() from chart-forms"; tip 9 says
+  dates in f-strings are str(d.date()), never {d:%Y-%m-%d}. Dropped the duplicate "avoid strftime/to_period" in
+  tip 1 (tip 3 already gives int .dt.year/.dt.month). Helper smoke-tested on a stub Chart (/tmp).
+- Expected: steps back to <= 2.5 with v3's depth/findings; chart_fit not down. Must not: lose passes.
+- Result: (pending eval4)
 
 ## Harness proposals
 - Driver out-of-scope check (`outside_meta_changes`): `git("status","--porcelain")` is `.strip()`ped, so the
