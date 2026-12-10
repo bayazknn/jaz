@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -176,7 +177,10 @@ def claude(prompt: str, session: str | None, model: str, turn_budget: float, log
     if session:
         cmd += ["--resume", session]
     t0 = time.time()
-    p = subprocess.run(cmd + ["--", prompt], cwd=ROOT, capture_output=True, text=True, timeout=3600)
+    # lab.py loads .env into os.environ; with ANTHROPIC_API_KEY set, Claude Code bills the platform API key
+    # instead of the user's Claude login. Strip it for the session only (the Sonnet judge still needs it).
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+    p = subprocess.run(cmd + ["--", prompt], cwd=ROOT, capture_output=True, text=True, timeout=3600, env=env)
     try:
         res = json.loads(p.stdout)
     except json.JSONDecodeError:
