@@ -1,0 +1,16 @@
+{"meta":{"pkls":{"default":"playground/out/holdout_v2_20261210_231751/pb_insight@v23.pkl","planner_web":"playground/out/holdout_v2_20261211_003141/pb_planner_web@v24.pkl"},"rep":0,"mapping":{}},
+"prefs":{
+"support_agent_performance_wide":{"pick":"B","why":"","A":"planner_web","B":"default"},
+"yearly_trend_top_countries_wide":{"pick":"B","why":"","A":"planner_web","B":"default"},
+"ambiguous_best_customers_wide":{"pick":"B","why":"","A":"default","B":"planner_web"},
+"wrong_sql_fanout_wide":{"pick":"B","why":"","A":"planner_web","B":"default"},
+"empty_result_wide":{"pick":"tie","why":"boths have no answers, they failed","A":"default","B":"planner_web"},
+"large_country_revenue_wide":{"pick":"A","why":"","A":"default","B":"planner_web"},
+"followup_add_table_wide":{"pick":"A","why":"","A":"planner_web","B":"default"},
+"followup_out_of_scope_wide":{"pick":"A","why":"","A":"default","B":"planner_web"},
+"nw_employee_performance_wide":{"pick":"B","why":"","A":"planner_web","B":"default"},
+"nw_ambiguous_best_products_wide":{"pick":"A","why":"","A":"default","B":"planner_web"},
+"nw_wrong_sql_fanout_wide":{"pick":"B","why":"","A":"default","B":"planner_web"},
+"nw_unanswerable_profit_wide":{"pick":"A","why":"","A":"default","B":"planner_web"},
+"nw_empty_result_wide":{"pick":"tie","why":"both fails. there is no answers","A":"default","B":"planner_web"},
+"nw_followup_out_of_scope_wide":{"pick":"A","why":"a but there is no answer","A":"planner_web","B":"default"}}}

@@ -321,3 +321,10 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 - **The cards were used, but insight fell.** Reads: insight-tables 34, insight-checks 25, change-attribution 14. Idea angles used the new menu: checks 62, explanations 58, attribution 40. Ideas 12.1, tasks 4.5, extra tables 3.17. Classic angles were crowded out: drivers 113 -> 81, drilldown 56 -> 31. The executor read duplicates-and-row-keys in only 8 runs, against 26 before. Mechanical tests ("evenness", "change point") produce findings that look like insights but explain less than drivers and drill-downs do.
 - Conclusion: more methods in the prompt do not give Qwen more insight. The best config stays the anchored default (meta v1 + insight-tables): fastest, 42/42, highest insight.
 - Files: `out/holdout_v2_20261211_003141/`, `out/review_holdout_planner_webcards.html`.
+
+## Judge calibration against the user's blind picks (2026-12-11, `15_pref_page.py`, `16_judge_agreement.py`, `analyze/judge_pair.py`, `17_pairwise_agreement.py`)
+- **Blind A/B** (holdout rep 0, sides shuffled, no names or scores): the user preferred the default (meta v1 + insight) over planner v3 fixed + web cards **8-4, with 2 ties**. Their earlier unblinded preference for the planner did not survive blinding. Picks are saved in `analyze/prefs/prefs_default_vs_planner_web_rep0.json`.
+- **Absolute 1-5 judges cannot separate two good reports:** agreement on the 12 decisive picks was 2/12 (insight, `ins` and `ins2`) and 3/12 (dq). Both reports got the same integer score on 7-8 of 12. Weighting tables more (`ins2`) did not help, because it is a resolution problem, not a direction problem.
+- **The pairwise judge agrees 9/12** (1 judge tie, 2 misses). It sees both reports, runs both side orders, and keeps a winner only when both orders agree (`cli:sonnet+pair1`, Claude login). Over all 3 reps: default 28, planner+web 12, tie 2.
+- **Use pairwise for A/B decisions between configs.** Keep the absolute scores for trends and diagnostics.
+- The user calls empty-data reports "failed, no answer" even though warning is the correct behaviour there: a presentation problem to look at.
