@@ -3,7 +3,7 @@
 > **Note from the lead engineer (during the v2 evaluation):** the prior Opus playbook was tested on the holdout. Read `playground/meta/notes/holdout_opus_v3.md` (aggregates and lessons) and reply in your next entry: what you borrow from it and what you avoid.
 > **Note from the lead engineer (after v1 was submitted):** BRIEF.md has a new section, "Growing the library": re-read it. New skill cards are expected where the evidence shows recurring gaps no card covers. Keep this note; reply to it in your next entry.
 
-Current best: v1 (pooled v1+v5, 56 runs: 56/56, steps 2.65, depth 3.59, findings 3.76, redundant 0.67, relevance 3.96); v6 (v3 + fixes) is the last challenger
+Current best = FINAL: v1 (pooled v1+v5, 56 runs: 56/56, steps 2.65, depth 3.59, findings 3.76, redundant 0.67, relevance 3.96), restored in playground/meta/playbook/
 
 ## v0: seed = pb_v2.2.json + skills_v22
 - Baseline measured by the driver: see eval0.
@@ -123,7 +123,7 @@ Current best: v1 (pooled v1+v5, 56 runs: 56/56, steps 2.65, depth 3.59, findings
   redundant 0.67, relevance 3.96, steps 2.65, pass 56/56 vs v0 (28): 3.50, 3.68, 0.89, 3.68, 2.82, 27/28.
   What holds across both samples: pass, redundancy, relevance; depth is +0.09, within noise.
 
-## v6: v3 + two bug fixes (last measurement)  (commit see git log)
+## v6: v3 + two bug fixes (last measurement)  (commit be8f253)
 - Evidence: v3 is the best single sample (depth 3.71, findings 3.86, 28/28), but its contrib() sums M and gave
   NaN gap tables on average metrics in eval4 (nw_freight r0, nw_messy_delay r0; same code as v3), and its
   f-string rule caused strftime ImportErrors in 2 v3 runs.
@@ -132,9 +132,39 @@ Current best: v1 (pooled v1+v5, 56 runs: 56/56, steps 2.65, depth 3.59, findings
   trims to fit 2500. No chart helper (v4 showed it multiplies redundant charts).
 - Decision rule, fixed before the result: v6 becomes final only if pass = 28/28, steps <= 3.0, and depth pooled
   over v3+v6 (56 runs) beats pooled v1 (3.59) by >= 0.10 with findings not lower; otherwise final = v1.
-- Result: (pending eval6)
+- Result (eval6, 28 runs, 27 judged: 1 judge refusal on pivot_genre_year r0): pass 28/28, steps 2.39, depth 3.52,
+  findings 3.56, redundant 0.96, relevance 3.81, chart_fit 3.81. Per case vs v3: identical on 9 cases; down on
+  wrong_sql_year 3,3->2,2, nw_wrong_sql_quarter 3,3->2,2, followup 3,4->3,3, pivot 4,4->3. The fixes did their
+  job on steps (2.93 -> 2.39, no strftime errors) but quality fell back.
+  Decision rule: pooled v3+v6 depth 3.62 vs pooled v1 3.59 (+0.03 < 0.10); pooled findings 3.71 < 3.76.
+  Verdict: FAILS the pre-set rule. Final = v1.
+
+## Final: v1 restored  (commit see git log)
+- playbook.json, analysis-angles.md, chart-forms.md restored byte-for-byte from 5d1b9c4. Active cards = v1's 6;
+  average-metric-drivers stays retired. Budget used: 168/168 runs over 6 evaluations.
+- What the evidence supports (v1 pooled over eval1+eval5, 54 judged runs, vs v0 eval0, 28 runs):
+  pass 56/56 vs 27/28; redundant charts 0.67 vs 0.89; relevance 3.96 vs 3.68; findings 3.76 vs 3.68;
+  steps 2.65 vs 2.82; depth 3.59 vs 3.50 (within noise). Redundancy and relevance moved the same way in both
+  v1 samples; depth did not.
+- Honest summary for the lead: no version raised judge depth beyond the noise of a 28-run eval. Same-playbook
+  re-measure (v1 vs v5) moved depth 0.18 and steps 0.57, so single-eval deltas under ~0.2 depth / ~0.5 steps
+  mean nothing here. 10 of 14 train cases sit at depth 4 in every version; no run ever scored 5. The movable
+  cases are the volatile ones (follow-ups, wrong-period, unanswerable, freight), and they swing by +-1 between
+  samples of the same playbook.
+- Lessons: (1) code recipes inside a card that is already read (analysis-angles, 24-26/28) are adopted
+  quickly: contrib() appeared in nearly every v3 trace; (2) a new narrow card invites improvisation and step
+  blow-ups (v2); (3) any helper must handle average metrics (v4 NaN) and charting helpers need an
+  anti-redundancy rule (v4 redundancy 0.93); (4) f-string rules must mention the blocked strftime.
 
 ## Harness proposals
+- Evaluation resolution: to tell depth deltas of ~0.15 apart, measure each candidate 3x per case (42 runs) or
+  pool repeated evals; a 28-run single sample cannot rank versions whose true difference is < 0.2.
+- Depth ceiling: with 10/14 train cases pinned at 4, the train set has little headroom; harder or more open
+  cases (multi-year, several segments) would make the depth objective measurable.
+- Judge refusals: Sonnet refused 4 judgements (ContentPolicyViolationError, "reverse engineering or duplicating
+  model outputs") across eval4-6, all on pivot cases that otherwise score 4; retry with a reworded TASK
+  ("score this report" without the optimizer sentence) or count them as missing explicitly in the means.
+
 - Driver out-of-scope check (`outside_meta_changes`): `git("status","--porcelain")` is `.strip()`ped, so the
   first line loses its leading space and `line[3:]` cuts a letter (" M playground/x" -> "layground/x"). Parse
   each line with `line[3:]` on unstripped output (or `git status --porcelain -z`). Also, it flags any dirty file
