@@ -64,7 +64,7 @@ def main():
     ap.add_argument("filters", nargs="*")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--suite", default="chinook", choices=list(SUITES))
-    ap.add_argument("--workers", type=int, default=10)
+    ap.add_argument("--workers", type=int, default=14)
     ap.add_argument("--variant", default="both", choices=list(VARIANTS))
     ap.add_argument("--guidance", help="text file appended to the task as learned guidance (e.g. a playbook)")
     ap.add_argument("--playbook", help="playbook v2 JSON (guidance + skills library), see analyze/playbook.py")
