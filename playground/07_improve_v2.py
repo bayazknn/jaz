@@ -72,7 +72,7 @@ def _trace(traj_dir: str) -> str:
     return f.read_text() if f.exists() else ""
 
 
-def run_and_judge(guidance: str, skills: dict | None, case_ids: list[str], repeat: int, run_dir: str, workers: int = 14,
+def run_and_judge(guidance: str, skills: dict | None, case_ids: list[str], repeat: int, run_dir: str, workers: int = 28,
                   variant: str = "both", judge_model: str = SONNET) -> list[dict]:
     jobs = [(cid, rep) for rep in range(repeat) for cid in case_ids]
     with ProcessPoolExecutor(max_workers=workers) as pool:
