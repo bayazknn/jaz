@@ -26,6 +26,9 @@ QWEN = "openrouter/qwen/qwen3.8-flash"
 
 
 def llm(model: str = QWEN, **params) -> LiteLLM:
+    # Per-request timeout: an OpenRouter stream once stalled for 7 h on an open socket (no default
+    # timeout); a timeout is an APITimeoutError, which JAZ's retry policy retries.
+    params.setdefault("timeout", 180)
     return LiteLLM(model=model, **params)
 
 

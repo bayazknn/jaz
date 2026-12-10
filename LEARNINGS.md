@@ -170,3 +170,19 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
   - File: `out/holdout_v2_20261210_003206/`.
 - The one failure was real. In `nw_followup_out_of_scope_wide` (1/3) the follow-up rebuilt the answer table from raw data instead of keeping `previous.answer_table`, and the values drifted. Next tip candidate: "in follow-ups, reuse previous.answer_table unchanged".
 - Ceiling cases: the empty or unanswerable cases stay at depth 1–1.3 whatever the playbook. That's right, and it lowers the means.
+
+## v2 on the full wide suites + follow-up keep fix + a 7-hour hang (2026-12-10)
+- **v2 on all 28 wide cases**, 1 run, vs v1.1 (3 runs):
+  - Depth: Chinook 3.33 → 3.62, Northwind 3.25 → 3.83. Redundant charts about 1.2 → 0.57.
+  - Pass 15/16 + 12/12.
+  - **Risk: Northwind steps 2.36 → 4.67.** Five cases took 5–10 steps from repeated `KeyError`s on `Table.Column` names and some `SyntaxError`s. Bigger analysis cells give more chances to mistype a column name. The 3-run holdout average (steps flat) hid this.
+  - **Risk: invented proxy.** On `unanswerable_margin_wide`, v2 put a "Margin Proxy: price premium over $0.99" into the answer table. The depth push tempts it to answer an unanswerable question with a stand-in metric. v1.1 did this 0 of 3 times.
+  - Side-by-side page: `09_compare_html.py` → `out/compare_v11_vs_v2_wide.html`.
+- **Follow-up keep fix** (variant `keep` = `both` + `Opts.keep_previous`):
+  - Prompt: build on copies of `previous`. Validator guard: the previous answer table must appear unchanged (±0.01, names ignored) in the answer or extra tables, and no chart may be dropped.
+  - Tested on 5 follow-up cases × narrow/wide × 3 runs, with v2: pass 30/30 vs 30/30, **steps 1.94 → 1.48 (−24%)**.
+  - The original 1/3 failure didn't recur in either variant, so the guard's main measured effect is fewer steps. It is still kept as a cheap safety net.
+  - Files: `out/hard_*_{both,keep}+pb_v2_*_*20261210_0[12]*`.
+- **Hang:** one OpenRouter response stream stalled on an open SSL socket, and the eval sat idle for 7 h. LiteLLM sets no request timeout by default.
+  - Found with `sample <pid>`: the main thread was in `_ssl__SSLSocket_read` → `poll`.
+  - Fix: `lab.llm()` defaults to `timeout=180`. A timeout raises `APITimeoutError`, which JAZ's retry policy retries.

@@ -90,6 +90,41 @@ the previous answer table, tables and charts unless the request changes them, an
 change what it asks for. Update the summary to cover the request."""
 
 
+FOLLOW_UP_KEEP = """
+Build on `previous`, do not redo it: start from copies (`answer_table = previous.answer_table.copy()`,
+`extra_tables = dict(previous.extra_tables)`, `charts = list(previous.charts)`) and never recompute
+what it already holds. Add the new tables/charts it asks for. If the request changes the answer
+itself, put the new answer in `answer_table` and keep the previous one unchanged in `extra_tables`."""
+
+
+def _same_table(a: pd.DataFrame, b: pd.DataFrame) -> bool:
+    """Same values (2-decimal tolerance), ignoring index, column names and dtypes."""
+    if a.shape != b.shape:
+        return False
+    for x, y in zip(a.reset_index(drop=True).T.values, b.reset_index(drop=True).T.values):
+        xn, yn = pd.to_numeric(pd.Series(x), errors="coerce"), pd.to_numeric(pd.Series(y), errors="coerce")
+        if xn.notna().all() and yn.notna().all():
+            if not ((xn - yn).abs() <= 0.011 + 1e-9 * yn.abs()).all():
+                return False
+        elif not (pd.Series(x).astype(str).str.strip() == pd.Series(y).astype(str).str.strip()).all():
+            return False
+    return True
+
+
+def keep_previous_guard(previous: AnalysisReport):
+    """Follow-up validator: the previous answer table survives unchanged and no chart is dropped."""
+    def check(report: AnalysisReport) -> None:
+        tables = [report.answer_table, *report.extra_tables.values()]
+        if not any(isinstance(t, pd.DataFrame) and _same_table(previous.answer_table, t) for t in tables):
+            raise ValueError("follow-up must keep the previous answer table unchanged: use `previous.answer_table` "
+                             "as `answer_table` (or, if the request changes the answer, keep it in `extra_tables`) "
+                             "instead of recomputing it")
+        if len(report.charts) < len(previous.charts):
+            raise ValueError(f"follow-up dropped charts ({len(previous.charts)} before, {len(report.charts)} now): "
+                             "start from `charts = list(previous.charts)` and append")
+    return check
+
+
 def _validate(report: AnalysisReport) -> None:
     if not isinstance(report.answer_table, pd.DataFrame):
         raise ValueError("answer_table must be a pandas DataFrame")
@@ -123,6 +158,7 @@ class Opts:
     extra_stdlib: bool = False  # allow EXTRA_STDLIB imports too
     parse_dates: bool = False  # hand over ISO date text columns as datetime64 (fetch→analyze type contract)
     tips: bool = False  # append TIPS to the task
+    keep_previous: bool = False  # follow-ups: build on copies of `previous` (prompt) + guard in the validator
 
 
 VARIANTS = {
@@ -130,6 +166,7 @@ VARIANTS = {
     "strip": Opts(strip_tool_tags=True),
     "noreject": Opts(reject_return_after_print=False),
     "both": Opts(strip_tool_tags=True, reject_return_after_print=False),
+    "keep": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True),
     "r2": Opts(strip_tool_tags=True, reject_return_after_print=False, extra_stdlib=True, parse_dates=True, tips=True),
 }
 
@@ -191,17 +228,24 @@ def analyze(
     inputs = dict(question=question, sql=sql.strip(), data=data, semantic=semantic, Chart=Chart)
     if previous is not None:
         inputs["previous"] = previous
+    guard = keep_previous_guard(previous) if opts.keep_previous and previous is not None else None
+
+    def validator(report: AnalysisReport) -> None:
+        _validate(report)
+        if guard is not None:
+            guard(report)
     if skills is not None:  # a playbook.make_library(...) object, read on demand
         inputs["skills"] = skills
     hooks = [StripToolTags()] if opts.strip_tool_tags else []
     with ConfigOverride(repl=sandbox(opts)):
         return invoke(
             ReturnType(AnalysisReport),
-            ValidateReturn(_validate, max_failures=3),
+            ValidateReturn(validator, max_failures=3),
             *hooks,
             task=TASK
             + (TIPS if opts.tips else "")
             + (f"\n\nGuidance learned from past runs (follow it):\n{guidance.strip()}" if guidance.strip() else "")
-            + (FOLLOW_UP if previous is not None else ""),
+            + (FOLLOW_UP if previous is not None else "")
+            + (FOLLOW_UP_KEEP if previous is not None and opts.keep_previous else ""),
             **inputs,
         )
