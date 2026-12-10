@@ -82,42 +82,46 @@ def column(r: dict | None, j: dict | None) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pkls", nargs="+")
-    ap.add_argument("--labels", nargs=2, default=["left", "right"])
+    ap.add_argument("--labels", nargs="+", default=None, help="one label per pkl (2 or more configs side by side)")
     ap.add_argument("--out", default="compare.html")
     a = ap.parse_args()
     ps = [Path(p) for p in a.pkls]
-    (lr, lj), (rr, rj) = load(ps[0::2]), load(ps[1::2])
-    ids = [i for i in lr if i in rr] + [i for i in rr if i not in lr]
+    labels = a.labels or [p.stem for p in ps]
+    assert len(labels) == len(ps), "one label per pkl"
+    cfgs = [load([p]) for p in ps]  # [(runs, judge)] per config
+    ids = list(dict.fromkeys(i for runs, _ in cfgs for i in runs))
 
     def agg(runs, js, ids):
         jj = [js[i] for i in ids if i in js]
         rs = [runs[i] for i in ids if i in runs]
         return (f"{sum(r['passed'] for r in rs)}/{len(rs)} pass · {st.mean(r['steps'] for r in rs):.2f} steps · "
-                f"depth {st.mean(j['depth'] for j in jj):.2f} · perspectives {st.mean(len(j['perspectives']) for j in jj):.2f} · "
-                f"redundant {st.mean(j['redundant_charts'] for j in jj):.2f} · chart fit {st.mean(j.get('chart_fit', 3) for j in jj):.2f} · findings {st.mean(j.get('findings_quality', 3) for j in jj):.2f} · insight {st.mean(j.get('insight', 0) for j in jj):.2f} · charts {st.mean(len(r['report'].charts) for r in rs if r['report']):.2f}") if jj else ""
+                f"depth {st.mean(j['depth'] for j in jj):.2f} · findings {st.mean(j.get('findings_quality', 3) for j in jj):.2f} · "
+                f"<b>insight {st.mean(j.get('insight', 0) for j in jj):.2f}</b> · perspectives {st.mean(len(j['perspectives']) for j in jj):.2f} · "
+                f"redundant {st.mean(j['redundant_charts'] for j in jj):.2f} · chart fit {st.mean(j.get('chart_fit', 3) for j in jj):.2f} · "
+                f"tables {st.mean(len(r['report'].extra_tables) for r in rs if r['report']):.2f} · charts {st.mean(len(r['report'].charts) for r in rs if r['report']):.2f}") if jj else ""
 
-    head = (f"<table class=sum><tr><th></th><th>{escape(a.labels[0])}</th><th>{escape(a.labels[1])}</th></tr>"
-            f"<tr><td>all cases (rep 0)</td><td>{agg(lr, lj, ids)}</td><td>{agg(rr, rj, ids)}</td></tr></table>")
+    head = ("<table class=sum><tr><th></th>" + "".join(f"<th>{escape(lb)}</th>" for lb in labels) + "</tr>"
+            "<tr><td>all cases (rep 0)</td>" + "".join(f"<td>{agg(r, j, ids)}</td>" for r, j in cfgs) + "</tr></table>")
     secs = []
     for i in ids:
-        dl, dr = lj.get(i, {}).get("depth"), rj.get(i, {}).get("depth")
-        delta = f" <span class=d>depth {dl}→{dr}</span>" if dl is not None and dr is not None else ""
+        scores = [j.get(i, {}) for _, j in cfgs]
+        delta = (" <span class=d>" + " → ".join(f"d{x.get('depth', '-')}/i{x.get('insight', '-')}" for x in scores) + "</span>")
         case = CASES[i]
         secs.append(f"<section id={i}><h2>{escape(i)} <small>[{case.category}]</small>{delta}</h2><p class=q>{escape(case.question)}</p>"
-                    f"<div class=row><div class=lab>{escape(a.labels[0])}</div><div class=lab>{escape(a.labels[1])}</div></div>"
-                    f"<div class=row>{column(lr.get(i), lj.get(i))}{column(rr.get(i), rj.get(i))}</div></section>")
+                    "<div class=row>" + "".join(f"<div class=lab>{escape(lb)}</div>" for lb in labels) + "</div>"
+                    "<div class=row>" + "".join(column(r.get(i), j.get(i)) for r, j in cfgs) + "</div></section>")
     toc = " · ".join(f"<a href='#{i}'>{escape(i.replace('_wide', ''))}</a>" for i in ids)
     dst = OUT / a.out
-    dst.write_text(f"""<!doctype html><meta charset=utf-8><title>{escape(a.labels[0])} vs {escape(a.labels[1])}</title>
+    dst.write_text(f"""<!doctype html><meta charset=utf-8><title>{escape(" vs ".join(labels))}</title>
 <script src="https://cdn.jsdelivr.net/npm/vega@5"></script><script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
 <style>body{{font:13px system-ui;margin:1.5em;color:#222}}table{{border-collapse:collapse;margin:.4em 0;font-size:12px}}
 td,th{{border:1px solid #ddd;padding:2px 6px;text-align:right}}section{{border-top:2px solid #333;margin-top:2em}}
-.row{{display:grid;grid-template-columns:1fr 1fr;gap:20px}}.col{{min-width:0;overflow-x:auto}}.lab{{font-weight:700;font-size:15px;color:#555}}
+.row{{display:grid;grid-template-columns:repeat({len(labels)},1fr);gap:20px}}.col{{min-width:0;overflow-x:auto}}.lab{{font-weight:700;font-size:15px;color:#555}}
 .chart,.vega-embed{{width:100%}}.q{{font-size:15px;font-weight:600}}.meta{{color:#666}}.err{{color:#b00;white-space:pre-wrap}}
 .judge{{background:#eef6ff;border-left:4px solid #3b82f6;padding:6px 10px;margin:6px 0}}.warn{{background:#fff4e5;padding:3px 10px}}
 .d{{background:#e6f4ea;padding:1px 8px;border-radius:8px;font-size:14px}}table.sum td{{text-align:left}}details{{margin:4px 0}}</style>
-<h1>{escape(a.labels[0])} vs {escape(a.labels[1])}: wide extracts</h1>{head}<p>{toc}</p>{''.join(secs)}""")
+<h1>{escape(" vs ".join(labels))}: wide extracts</h1>{head}<p>{toc}</p>{''.join(secs)}""")
     print(dst.resolve())
 
 
