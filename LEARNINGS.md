@@ -248,3 +248,11 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 ## Judge on the Claude login (2026-12-10, `analyze/judge_cli.py`, `13_judge_calibrate.py`)
 - `judge.judge_many` now defaults to backend `cli`: headless `claude -p --model sonnet` with our own system prompt (judge v2 TASK + `Judgement` doc), only the StructuredOutput tool (`--tools ""`), `--setting-sources ""`, `--strict-mcp-config`, `--disable-slash-commands`, an empty cwd, and no `ANTHROPIC_API_KEY`. That means no API credit. `JAZ_JUDGE=api` restores the old judge. Each judgement carries `_judge` (`cli:sonnet` / `api:...`).
 - **Calibration** on 30 holdout reports. CLI vs API: depth r 0.90 (70% exact, 100% within 1) but **+0.30 higher**; findings +0.33, r 0.31; relevance +0.23; redundant -0.17; chart fit +0.00 r 0.67. CLI vs itself (second pass): depth r 1.00 (identical), findings r 0.70, chart fit 0.77. So the CLI judge is **stabler but more lenient** and is a different judge: compare only within one judge, and re-judge any baseline before comparing.
+
+## DeepSeek V4.1 Flash as the analyst (2026-12-10, `08_holdout_v2.py --model`, judge = Claude login)
+- Holdout, 14 unseen cases x3, playbook meta v1 (`pb_meta_20261210_170947`), variant v23. Every number below comes from the CLI (Claude-login) judge; Qwen's saved reports were re-judged with `14_rejudge.py`. These are not comparable with the API-judge holdout numbers above.
+  - Qwen 3.8 Flash: 42/42, dq 3.67, depth 3.52, findings 3.81, steps 2.29, **292 s/run**
+  - DeepSeek V4.1 Flash: 42/42, dq 3.88, **depth 3.79 (Δ +0.26 [+0.05, +0.50])**, findings 3.98 (+0.17, CI spans 0), perspectives 4.6, relevance 4.29, steps 3.57 (+1.29), **30 s/run (~10x faster)**
+  - With the CLI judge, Qwen v0 vs meta v1 is again a tie (dq +0.00). The analyst model is the first lever that moves depth beyond noise; playbook changes did not.
+- DeepSeek reasons ~5k completion tokens per run (Qwen ~26k), hence the speed. Its extra steps are mostly **leaked DSML tool markup** (`</｜｜DSML｜｜ parameter>`, fullwidth U+FF5C): 30 of 36 SyntaxErrors. `StripToolTags.JUNK_LINE` now also matches the DSML prefix (99/99 leaked lines in the traces match; real code containing ｜ is kept).
+- Files: `out/holdout_v2_20261210_203706/`, `out/review_holdout_qwen_vs_deepseek.html`.

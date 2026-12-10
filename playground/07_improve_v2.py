@@ -73,10 +73,10 @@ def _trace(traj_dir: str) -> str:
 
 
 def run_and_judge(guidance: str, skills: dict | None, case_ids: list[str], repeat: int, run_dir: str, workers: int = 28,
-                  variant: str = "both", judge_model: str = SONNET) -> list[dict]:
+                  variant: str = "both", judge_model: str = SONNET, model: str = QWEN) -> list[dict]:
     jobs = [(cid, rep) for rep in range(repeat) for cid in case_ids]
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        runs = list(pool.map(run_case, [c for c, _ in jobs], [QWEN] * len(jobs), [r for _, r in jobs],
+        runs = list(pool.map(run_case, [c for c, _ in jobs], [model] * len(jobs), [r for _, r in jobs],
                              [run_dir] * len(jobs), [variant] * len(jobs), [guidance] * len(jobs), [skills] * len(jobs)))
     judged = {(j["id"], j["rep"]): j for j in judge_many(runs, judge_model, workers=6)}
     for r in runs:

@@ -49,6 +49,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("playbooks", nargs="+")
     ap.add_argument("--repeat", type=int, default=3)
+    ap.add_argument("--model", default=None, help="analyst model (LiteLLM route); default Qwen")
     a = ap.parse_args()
     out = imp.OUT / f"holdout_v2_{datetime.now():%Y%m%d_%H%M%S}"
     out.mkdir(parents=True)
@@ -57,8 +58,10 @@ def main():
         path, _, variant = p.partition("@")
         variant = variant or "both"
         pb = Playbook.load(Path(path))
-        stem = f"{Path(path).stem}@{variant}"
-        runs = imp.run_and_judge(pb.guidance(), pb.skill_dict(), imp.HOLDOUT, a.repeat, f"{out.name}/{stem}", variant=variant)
+        tag = "" if not a.model else "~" + a.model.rsplit("/", 1)[-1]
+        stem = f"{Path(path).stem}@{variant}{tag}"
+        runs = imp.run_and_judge(pb.guidance(), pb.skill_dict(), imp.HOLDOUT, a.repeat, f"{out.name}/{stem}", variant=variant,
+                                 **({"model": a.model} if a.model else {}))
         s = imp.summarize(runs)
         (out / f"{stem}.json").write_text(json.dumps({"summary": s, "runs": imp.strip_for_meta(runs)}, default=str))
         (out / f"{stem}.judge.json").write_text(json.dumps([{"id": r["id"], "rep": r["rep"], **r.get("judge", {})} for r in runs], indent=1))

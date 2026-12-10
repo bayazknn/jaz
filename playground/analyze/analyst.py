@@ -246,12 +246,13 @@ def parse_date_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 class StripToolTags(Hook):
-    """Qwen sometimes leaks markup into the code it writes: its native tool-call tags
+    """Qwen (and DeepSeek) sometimes leak markup into the code it writes: its native tool-call tags
     (`</parameter>`, `<tool_call>`, `<invoke>`, ...) or a nested ```python fence. Such a line is never
     valid Python, and it fails the whole step with SyntaxError. Delete those lines from the parsed
     code before it runs (REPLExecEnter + DeleteCode). The agent's history keeps its raw response."""
 
-    JUNK_LINE = re.compile(r"^[ \t]*(?:</?[A-Za-z_][\w:.-]*(?:[ \t=][^>\n]*)?/?>|```[\w-]*)[ \t]*(?:\n|$)", re.M)
+    # DeepSeek V4 leaks its DSML tool markup the same way: `</｜｜DSML｜｜ parameter>` (fullwidth bars, U+FF5C).
+    JUNK_LINE = re.compile(r"^[ \t]*(?:</?(?:[｜|]+DSML[｜|]+[ \t]*)?[A-Za-z_][\w:.-]*(?:[ \t=][^>\n]*)?/?>|```[\w-]*)[ \t]*(?:\n|$)", re.M)
 
     def __init__(self):
         super().__init__()
