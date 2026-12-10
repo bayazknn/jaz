@@ -3,7 +3,7 @@
 > **Note from the lead engineer (during the v2 evaluation):** the prior Opus playbook was tested on the holdout. Read `playground/meta/notes/holdout_opus_v3.md` (aggregates and lessons) and reply in your next entry: what you borrow from it and what you avoid.
 > **Note from the lead engineer (after v1 was submitted):** BRIEF.md has a new section, "Growing the library": re-read it. New skill cards are expected where the evidence shows recurring gaps no card covers. Keep this note; reply to it in your next entry.
 
-Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant 0.61, relevance 3.93); v3 ties on quality at +0.57 steps
+Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant 0.61, relevance 3.93); restored as v5 for a confirming re-measure
 
 ## v0: seed = pb_v2.2.json + skills_v22
 - Baseline measured by the driver: see eval0.
@@ -87,7 +87,7 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
   r0 5, pivot r0), and ImportError 'time' from f-string date formatting {d:%Y-%m-%d} (strftime) in 2 runs, a
   side effect of v3's "numbers from variables in f-strings" rule. Not adopted as best yet.
 
-## v4: v3 + chart() helper + f-string date rule  (commit see git log)
+## v4: v3 + chart() helper + f-string date rule  (commit e787059)
 - Evidence: see v3 result: the extra 0.57 steps are bracket errors in chart dicts and strftime in f-strings,
   not analysis.
 - Change: chart-forms (read 27/28) gains a 4-line `chart(title, mark, d, x, y, xt, yt, color)` helper with two
@@ -95,7 +95,26 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
   dates in f-strings are str(d.date()), never {d:%Y-%m-%d}. Dropped the duplicate "avoid strftime/to_period" in
   tip 1 (tip 3 already gives int .dt.year/.dt.month). Helper smoke-tested on a stub Chart (/tmp).
 - Expected: steps back to <= 2.5 with v3's depth/findings; chart_fit not down. Must not: lose passes.
-- Result: (pending eval4)
+- Result (eval4, 28 runs): pass 28/28, steps 2.57 (v3 2.93, v1 2.36), depth 3.63 (3.71 / 3.68), findings 3.70
+  (3.86 / 3.79), redundant 0.93 (0.75 / 0.61), relevance 3.96, chart_fit 3.74 (4.00 / 3.93). The helper cut
+  bracket errors but pushed every grouped table into its own plain bar chart: the judge flags charts that
+  "repeat the drivers table / change table / answer pivot" (pivot_genre_year r1, nw_pivot r1). New defect from
+  v3's contrib(): on average metrics (freight per order, delay days) it sums M and yields NaN gap tables and
+  "contributes $nan" in summaries (nw_freight r0, nw_messy_delay r0). Verdict: rejected.
+  Overall: v1, v3, v4 depth 3.63-3.71 is one noise band; v1 has the best steps and redundancy at equal quality.
+
+## v5 = v1 restored (re-measure)  (commit see git log)
+- Evidence: see v3/v4 results; no later version beat v1 beyond noise, and v1's +0.18 depth over v0 is itself
+  at the noise threshold (brief: < 0.2 is noise unless it repeats).
+- Change: playbook.json, analysis-angles.md and chart-forms.md restored byte-for-byte from 5d1b9c4 (v1).
+  The active card set equals v1; average-metric-drivers stays in retired/ (retired in v3 with evidence).
+  Cards not carried forward from v3/v4 were never separate cards (contrib() and chart() lived inside
+  analysis-angles and chart-forms), so nothing is silently dropped.
+- Expected: a second v1 sample of 28 runs; if depth >= ~3.6, steps <= ~2.6, pass 28, v1 is confirmed as the
+  final version. Lessons kept for the record: generic attribution helpers must handle average metrics
+  (weight by count, or attribute the mean via mix x rate) before they can be reintroduced; a chart helper
+  needs a "chart only angles not already in a table" rule or it multiplies redundant charts.
+- Result: (pending eval5)
 
 ## Harness proposals
 - Driver out-of-scope check (`outside_meta_changes`): `git("status","--porcelain")` is `.strip()`ped, so the
