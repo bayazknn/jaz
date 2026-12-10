@@ -3,7 +3,7 @@
 > **Note from the lead engineer (during the v2 evaluation):** the prior Opus playbook was tested on the holdout. Read `playground/meta/notes/holdout_opus_v3.md` (aggregates and lessons) and reply in your next entry: what you borrow from it and what you avoid.
 > **Note from the lead engineer (after v1 was submitted):** BRIEF.md has a new section, "Growing the library": re-read it. New skill cards are expected where the evidence shows recurring gaps no card covers. Keep this note; reply to it in your next entry.
 
-Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant 0.61, relevance 3.93); restored as v5 for a confirming re-measure
+Current best: v1 (pooled v1+v5, 56 runs: 56/56, steps 2.65, depth 3.59, findings 3.76, redundant 0.67, relevance 3.96); v6 (v3 + fixes) is the last challenger
 
 ## v0: seed = pb_v2.2.json + skills_v22
 - Baseline measured by the driver: see eval0.
@@ -103,7 +103,7 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
   "contributes $nan" in summaries (nw_freight r0, nw_messy_delay r0). Verdict: rejected.
   Overall: v1, v3, v4 depth 3.63-3.71 is one noise band; v1 has the best steps and redundancy at equal quality.
 
-## v5 = v1 restored (re-measure)  (commit see git log)
+## v5 = v1 restored (re-measure)  (commit d978b4a)
 - Evidence: see v3/v4 results; no later version beat v1 beyond noise, and v1's +0.18 depth over v0 is itself
   at the noise threshold (brief: < 0.2 is noise unless it repeats).
 - Change: playbook.json, analysis-angles.md and chart-forms.md restored byte-for-byte from 5d1b9c4 (v1).
@@ -114,7 +114,25 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
   final version. Lessons kept for the record: generic attribution helpers must handle average metrics
   (weight by count, or attribute the mean via mix x rate) before they can be reintroduced; a chart helper
   needs a "chart only angles not already in a table" rule or it multiplies redundant charts.
-- Result: (pending eval5)
+- Result (eval5, 28 runs, 26 judged: 2 judge refusals, ContentPolicyViolationError on pivot_genre_year r0 and
+  nw_pivot r1, both 4s elsewhere): pass 28/28, steps 2.93 (v1 sample 1: 2.36), depth 3.50 (3.68), findings 3.73
+  (3.79), redundant 0.73 (0.61), relevance 4.00 (3.93), chart_fit 3.92. Same playbook, depth -0.18 and steps
+  +0.57 between samples: that is the noise floor of a 28-run eval. Per case the drops are on volatile cases
+  (nw_freight 3,4->3,3; nw_wrong_sql 3,3->2,3; unanswerable 3,3->3,2; nw_followup 4,4->3,4).
+  Verdict: v1's depth gain over v0 is NOT confirmed. Pooled v1 (54 judged runs): depth 3.59, findings 3.76,
+  redundant 0.67, relevance 3.96, steps 2.65, pass 56/56 vs v0 (28): 3.50, 3.68, 0.89, 3.68, 2.82, 27/28.
+  What holds across both samples: pass, redundancy, relevance; depth is +0.09, within noise.
+
+## v6: v3 + two bug fixes (last measurement)  (commit see git log)
+- Evidence: v3 is the best single sample (depth 3.71, findings 3.86, 28/28), but its contrib() sums M and gave
+  NaN gap tables on average metrics in eval4 (nw_freight r0, nw_messy_delay r0; same code as v3), and its
+  f-string rule caused strftime ImportErrors in 2 v3 runs.
+- Change: v3 files (b6bc3bd) plus: contrib() marked "sum metrics only; averages: group means per SEG"; tip 9
+  date rule from v4 (str(d.date()), never {d:%Y-%m-%d}); duplicate strftime note dropped from tip 1; wording
+  trims to fit 2500. No chart helper (v4 showed it multiplies redundant charts).
+- Decision rule, fixed before the result: v6 becomes final only if pass = 28/28, steps <= 3.0, and depth pooled
+  over v3+v6 (56 runs) beats pooled v1 (3.59) by >= 0.10 with findings not lower; otherwise final = v1.
+- Result: (pending eval6)
 
 ## Harness proposals
 - Driver out-of-scope check (`outside_meta_changes`): `git("status","--porcelain")` is `.strip()`ped, so the
