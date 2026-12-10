@@ -186,3 +186,19 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 - **Hang:** one OpenRouter response stream stalled on an open SSL socket, and the eval sat idle for 7 h. LiteLLM sets no request timeout by default.
   - Found with `sample <pid>`: the main thread was in `_ssl__SSLSocket_read` → `poll`.
   - Fix: `lab.llm()` defaults to `timeout=180`. A timeout raises `APITimeoutError`, which JAZ's retry policy retries.
+
+## v2.1: column-name normalization + no-proxy tip (2026-12-10, `analyze/playbooks/pb_v2.1.json`, variant `v21`)
+- Variant `v21` = `both` + the `keep` follow-up guard + `normalize_columns`. Wide aliases `Table.Column` become `Column` when the bare name is unique (ambiguous ones like `Track.UnitPrice` stay qualified).
+- Playbook tips added:
+  - Copy column names from `data.columns`.
+  - Rename only copies, at the end.
+  - Pick one type for year labels.
+  - Never put a proxy metric in the answer table when the asked measure is missing.
+- **The analyst reads column names from the SQL text.** On the first v2.1 run, only the data was renamed, so the analyst copied `AS "Invoice.Total"` from `sql` and got KeyErrors: about 20 of 26. Fix: rewrite the quoted aliases in `sql` along with the data. KeyErrors per run fell 0.46 → 0.19 (Chinook) and 0.46 → 0.33 (Northwind). Production rule: normalize names in the fetch step (clean aliases), or change the SQL and the data together.
+- Results, wide suites, 2 runs × 2 rounds:
+  - **Pass 56/56 in both rounds** (v1.1 82/84, v2 27/28). The unanswerable margin case now returns an empty answer and a warning, with no proxy.
+  - Depth: Chinook 3.53–3.72, Northwind 3.50–3.54 (v1.1: 3.33 / 3.25). Redundant charts 0.75–1.08 (v1.1 about 1.2).
+  - Steps: Chinook 2.72–2.94, Northwind 3.29–4.04, against v1.1's 2.58 / 2.36. The v2 4.67 tail is mostly gone, but **depth costs about +1 step on Northwind**. Many high-step runs have no KeyErrors at all: they're longer cells with SyntaxErrors, or extra exploration.
+  - Between-round variance on the same config is about ±0.4 steps per database. Two runs per case can't resolve differences under about 0.5 steps.
+- Check-harness bug: `_tables` crashed on `reset_index` when the index name was also a column (Month as both). Fixed (`suite._flat`); the rescored run passes.
+- Side-by-side page: `out/compare_v2_vs_v21_wide.html`. Files: `out/hard_*v21+pb_v2.1_{chinook,northwind}_wide_20261210_{094701,101047,103410,105748}.*`.

@@ -159,6 +159,7 @@ class Opts:
     parse_dates: bool = False  # hand over ISO date text columns as datetime64 (fetch→analyze type contract)
     tips: bool = False  # append TIPS to the task
     keep_previous: bool = False  # follow-ups: build on copies of `previous` (prompt) + guard in the validator
+    normalize_columns: bool = False  # "Table.Column" -> "Column" where the bare name is unique
 
 
 VARIANTS = {
@@ -167,8 +168,28 @@ VARIANTS = {
     "noreject": Opts(reject_return_after_print=False),
     "both": Opts(strip_tool_tags=True, reject_return_after_print=False),
     "keep": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True),
+    "v21": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True),
     "r2": Opts(strip_tool_tags=True, reject_return_after_print=False, extra_stdlib=True, parse_dates=True, tips=True),
 }
+
+def table_prefix_renames(df: pd.DataFrame) -> dict[str, str]:
+    """Rename "Table.Column" to "Column" when no other column has, or would get, that bare name.
+    Wide extracts (`SELECT a.*, b.*`) qualify names to keep them unique; the analyst then guesses
+    the bare names and burns steps on KeyErrors. Ambiguous names (Name, UnitPrice) stay qualified."""
+    bare = [str(c).rsplit(".", 1)[-1] for c in df.columns]
+    counts = {b: bare.count(b) for b in bare}
+    return {c: b for c, b in zip(df.columns, bare) if "." in str(c) and counts[b] == 1}
+
+
+def normalize_columns(df: pd.DataFrame, sql: str) -> tuple[pd.DataFrame, str]:
+    """Apply `table_prefix_renames` to the data AND to the quoted aliases in the SQL, so the two
+    agree: with only the data renamed, the analyst copied the qualified aliases from the SQL text
+    and hit KeyErrors (v2.1 first run)."""
+    ren = table_prefix_renames(df)
+    for old, new in ren.items():
+        sql = sql.replace(f'"{old}"', f'"{new}"')
+    return (df.rename(columns=ren) if ren else df), sql
+
 
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$")
 
@@ -223,6 +244,8 @@ def analyze(
     skills=None,
 ) -> AnalysisReport:
     """One analyze-node call. Stateless: a follow-up passes the earlier report as `previous`."""
+    if opts.normalize_columns:
+        data, sql = normalize_columns(data, sql)
     if opts.parse_dates:
         data = parse_date_columns(data)
     inputs = dict(question=question, sql=sql.strip(), data=data, semantic=semantic, Chart=Chart)

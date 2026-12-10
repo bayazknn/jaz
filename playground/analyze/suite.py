@@ -52,7 +52,15 @@ def _tables(r: AnalysisReport, where: str) -> list[pd.DataFrame]:
     if where in ("extra", "any"):
         ts += list(r.extra_tables.values())
     # an index the agent kept (e.g. Genre as index) is data too
-    return [t.reset_index() if not isinstance(t.index, pd.RangeIndex) else t for t in ts if isinstance(t, pd.DataFrame)]
+    return [_flat(t) for t in ts if isinstance(t, pd.DataFrame)]
+
+
+def _flat(t: pd.DataFrame) -> pd.DataFrame:
+    """Index as a column, unless it is a plain range or duplicates a column (e.g. Month as index AND column)."""
+    if isinstance(t.index, pd.RangeIndex):
+        return t
+    names = [n for n in t.index.names if n is not None]
+    return t.reset_index(drop=bool(names) and all(n in t.columns for n in names))
 
 
 def _match_frac(t: pd.DataFrame, truth: pd.DataFrame, tol: float) -> float:
