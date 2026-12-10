@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "analyze"))
 
 from evalcore import ALL_CASES, OUT  # noqa: E402
+from render_bits import CSS as STATUS_CSS, answer_html, status_banner  # noqa: E402
 
 CASES = {c.id: c for c in ALL_CASES}
 _n = 0
@@ -35,11 +36,11 @@ def report_html(r) -> str:
     rep = r and r.get("report")
     if rep is None:
         return "<div class=col><i>no report (the run failed)</i></div>"
-    out = [f"<div class=col><p>{escape(rep.summary)}</p>"]
+    out = [f"<div class=col>{status_banner(rep)}<p>{escape(rep.summary)}</p>"]
     if rep.warnings:
         out.append("<details class=warn><summary>Warnings ({})</summary><ul>{}</ul></details>".format(
             len(rep.warnings), "".join(f"<li>{escape(w)}</li>" for w in rep.warnings)))
-    out.append(f"<h4>Answer</h4>{rep.answer_table.head(15).to_html(index=False)}")
+    out.append(f"<h4>Answer</h4>{answer_html(rep)}")
     for title, t in rep.extra_tables.items():
         out.append(f"<h4>🧮 {escape(title)} <small>({len(t)} rows)</small></h4>{t.head(15).to_html()}")
     if rep.charts:
@@ -60,9 +61,12 @@ def main():
     ap.add_argument("--rep", type=int, default=0)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--out", default="pref.html")
+    ap.add_argument("--cases", nargs="+", default=None, help="only these case ids")
     x = ap.parse_args()
     runs = {x.names[0]: load(Path(x.a), x.rep), x.names[1]: load(Path(x.b), x.rep)}
     ids = [i for i in runs[x.names[0]] if i in runs[x.names[1]]]
+    if x.cases:
+        ids = [i for i in ids if i in x.cases]
     rnd = random.Random(x.seed)
     secs, mapping = [], {}
     for k, cid in enumerate(ids, 1):
@@ -81,7 +85,7 @@ def main():
     dst.write_text(f"""<!doctype html><meta charset=utf-8><title>Which report is deeper? (blind A/B)</title>
 <script src="https://cdn.jsdelivr.net/npm/vega@5"></script><script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
-<style>body{{font:13px system-ui;margin:1.5em;color:#222}}table{{border-collapse:collapse;margin:.4em 0;font-size:12px}}
+<style>{STATUS_CSS}body{{font:13px system-ui;margin:1.5em;color:#222}}table{{border-collapse:collapse;margin:.4em 0;font-size:12px}}
 td,th{{border:1px solid #ddd;padding:2px 6px;text-align:right}}section{{border-top:2px solid #333;margin-top:2em}}
 .row{{display:grid;grid-template-columns:1fr 1fr;gap:20px}}.col{{min-width:0;overflow-x:auto}}.lab{{font-weight:700;font-size:18px;color:#555}}
 .pick{{position:sticky;top:0;background:#fffbe6;padding:8px;border:1px solid #f0d000;z-index:2;font-size:14px}}.pick label{{margin-right:14px}}

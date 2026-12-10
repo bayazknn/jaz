@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "analyze"))
 
 from evalcore import ALL_CASES, OUT  # noqa: E402
+from render_bits import CSS as STATUS_CSS, answer_html, status_banner  # noqa: E402
 
 CASES = {c.id: c for c in ALL_CASES}
 _n = 0
@@ -66,11 +67,12 @@ def column(r: dict | None, j: dict | None) -> str:
     if rep is None:
         out.append(f"<pre class=err>{escape(r['error'] or 'no report')}</pre></div>")
         return "".join(out)
+    out.append(status_banner(rep))
     out.append(f"<p>{escape(rep.summary)}</p>")
     if rep.warnings:
         out.append("<details class=warn><summary>Warnings ({})</summary><ul>{}</ul></details>".format(
             len(rep.warnings), "".join(f"<li>{escape(w)}</li>" for w in rep.warnings)))
-    out.append(f"<h4>Answer</h4>{rep.answer_table.head(15).to_html(index=False)}")
+    out.append(f"<h4>Answer</h4>{answer_html(rep)}")
     for c in rep.charts:
         out.append(chart_html(c))
     for title, t in rep.extra_tables.items():
@@ -115,7 +117,7 @@ def main():
     dst.write_text(f"""<!doctype html><meta charset=utf-8><title>{escape(" vs ".join(labels))}</title>
 <script src="https://cdn.jsdelivr.net/npm/vega@5"></script><script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
-<style>body{{font:13px system-ui;margin:1.5em;color:#222}}table{{border-collapse:collapse;margin:.4em 0;font-size:12px}}
+<style>{STATUS_CSS}body{{font:13px system-ui;margin:1.5em;color:#222}}table{{border-collapse:collapse;margin:.4em 0;font-size:12px}}
 td,th{{border:1px solid #ddd;padding:2px 6px;text-align:right}}section{{border-top:2px solid #333;margin-top:2em}}
 .row{{display:grid;grid-template-columns:repeat({len(labels)},1fr);gap:20px}}.col{{min-width:0;overflow-x:auto}}.lab{{font-weight:700;font-size:15px;color:#555}}
 .chart,.vega-embed{{width:100%}}.q{{font-size:15px;font-weight:600}}.meta{{color:#666}}.err{{color:#b00;white-space:pre-wrap}}

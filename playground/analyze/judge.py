@@ -94,6 +94,9 @@ def digest(report) -> str:
         vals = (spec.get("data") or {}).get("values") or (layers[0].get("data") or {}).get("values") or []
         types = {k: v.get("type") for lyr in layers for k, v in (lyr.get("encoding") or {}).items() if isinstance(v, dict) and v.get("type")}
         parts.append(f"CHART '{c.title}': marks={marks} encoding={enc} types={types} points={len(vals)}")
+    status = getattr(report, "answer_status", "answered")
+    if status != "answered":
+        parts.insert(0, f"STATUS: {status} | NEXT STEP: {getattr(report, 'next_step', '')}")
     parts.append(f"SUMMARY: {report.summary}")
     if report.warnings:
         parts.append("WARNINGS: " + " | ".join(report.warnings))

@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent / "analyze"))
 from evalcore import ALL_CASES, OUT, SUITES, run_case  # noqa: E402
 from lab import QWEN, SONNET  # noqa: E402
 from analyst import VARIANTS  # noqa: E402
+from render_bits import CSS as STATUS_CSS, answer_html, status_banner  # noqa: E402
 
 
 def render(results: list[dict], model: str, path: Path) -> None:
@@ -38,7 +39,7 @@ def render(results: list[dict], model: str, path: Path) -> None:
             continue
         if rep.warnings:
             parts.append("<div class=warn><b>Warnings</b><ul>" + "".join(f"<li>{escape(w)}</li>" for w in rep.warnings) + "</ul></div>")
-        parts.append(f"<p>{escape(rep.summary)}</p><h3>Answer</h3>{rep.answer_table.head(30).to_html(index=False)}")
+        parts.append(f"{status_banner(rep)}<p>{escape(rep.summary)}</p><h3>Answer</h3>{answer_html(rep, 30)}")
         for title, tbl in rep.extra_tables.items():
             parts.append(f"<h3>{escape(title)}</h3>{tbl.head(30).to_html()}")
         for c in rep.charts:
@@ -52,7 +53,7 @@ def render(results: list[dict], model: str, path: Path) -> None:
     path.write_text(f"""<!doctype html><meta charset=utf-8><title>Hard eval · {escape(model)}</title>
 <script src="https://cdn.jsdelivr.net/npm/vega@5"></script><script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
-<style>body{{font:14px system-ui;max-width:1000px;margin:2em auto;color:#222}}table{{border-collapse:collapse;margin:.5em 0}}
+<style>{STATUS_CSS}body{{font:14px system-ui;max-width:1000px;margin:2em auto;color:#222}}table{{border-collapse:collapse;margin:.5em 0}}
 td,th{{border:1px solid #ddd;padding:3px 8px;text-align:right}}section{{border-top:2px solid #333;margin-top:2em}}
 .vega-embed{{width:100%}}.q{{font-size:16px;font-weight:600}}.meta{{color:#666}}.err{{color:#b00;white-space:pre-wrap}}
 .warn{{background:#fff4e5;border-left:4px solid #f08c00;padding:4px 12px}}</style>

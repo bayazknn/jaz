@@ -60,6 +60,11 @@ class AnalysisReport:
       grain), columns needed for the question are missing, duplicate rows inflate totals, or the
       data is empty. If `data` cannot answer the question, say exactly what the fetch step must
       add, and do not invent numbers. Leave it empty when there is nothing to warn about.
+    - `answer_status`: "answered" (the default), "partial" (only part of the question can be answered),
+      "no_data" (the extract is empty for what was asked) or "not_answerable" (a needed column or
+      measure is missing). The user sees it as a status banner above the report.
+    - `next_step`: when the status is not "answered": ONE concrete instruction for the fetch step (the
+      column, join, filter or period to change) and the closest question this data CAN answer. Empty otherwise.
     """
 
     answer_table: pd.DataFrame
@@ -68,6 +73,8 @@ class AnalysisReport:
     charts: list[Chart] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    answer_status: str = "answered"
+    next_step: str = ""
 
 
 TASK = """You are the analysis step of a text-to-SQL analytics system.
@@ -196,6 +203,7 @@ class Opts:
     theme: bool = False  # strip agent styling from charts and apply the design theme (after return)
     task_v3: bool = False  # TASK_V3 (written for Qwen flash) instead of TASK
     cleaning_guard: bool = False  # profile saw duplicate copies -> the report must mention them
+    present: bool = False  # status/next_step contract enforced, empty extra tables dropped (2026-12-11)
     planner: bool = False  # 6b: idea -> reflect -> plan LLM calls before the agent; it works through `tasks`
 
 
@@ -210,6 +218,8 @@ VARIANTS = {
                 profile=True, chart_lint=True, theme=True),
     "v23": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True,
                 profile=True, chart_lint=True, theme=True, task_v3=True, cleaning_guard=True),
+    "v25": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True,
+                profile=True, chart_lint=True, theme=True, task_v3=True, cleaning_guard=True, present=True),
     "v24": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True,
                 profile=True, chart_lint=True, theme=True, task_v3=True, cleaning_guard=True, planner=True),
     "r2": Opts(strip_tool_tags=True, reject_return_after_print=False, extra_stdlib=True, parse_dates=True, tips=True),
@@ -311,6 +321,16 @@ def analyze(
             problems = [p for c in new for p in lint_chart(c.title, c.vega_lite)]
             if problems:
                 raise ValueError("fix these charts (form only; styling is applied by the system):\n- " + "\n- ".join(problems[:6]))
+        if opts.present:
+            st_ = str(report.answer_status).strip().lower()
+            if st_ not in ("answered", "partial", "no_data", "not_answerable"):
+                raise ValueError('answer_status must be one of "answered", "partial", "no_data", "not_answerable"')
+            if len(report.answer_table) == 0 and st_ == "answered":
+                raise ValueError('the answer table is empty: set answer_status ("no_data", "not_answerable" or "partial") '
+                                 "and next_step (what the fetch step must change, and the closest question the data can answer)")
+            if st_ != "answered" and len(str(report.next_step).strip()) < 20:
+                raise ValueError("answer_status is not \"answered\": write next_step = ONE concrete instruction for the fetch "
+                                 "step (column, join, filter or period to change) and the closest question this data CAN answer")
         if dup_hint and not re.search(r"duplicat", " ".join(report.warnings + report.assumptions), re.I):
             raise ValueError("the data profile found duplicate copies of rows: say in `warnings` how many duplicate "
                              "rows you found and what you did with them (and in `assumptions` which key you used)")
@@ -353,6 +373,9 @@ def analyze(
             + (FOLLOW_UP_KEEP if previous is not None and opts.keep_previous else ""),
             **inputs,
         )
+    if opts.present:  # a table with no rows only looks like a failure: drop it
+        report.extra_tables = {k: v for k, v in report.extra_tables.items() if len(v) > 0}
+        report.answer_status = str(report.answer_status).strip().lower()
     if plan is not None:
         report.plan = plan  # dynamic attribute: kept in pickles, shown in the review HTML
     if opts.theme:

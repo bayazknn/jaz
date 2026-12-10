@@ -27,7 +27,7 @@ def main():
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     data = json.loads(Path(a.prefs).read_text())
-    meta, prefs = data["meta"], data["prefs"]
+    meta, prefs = data["meta"], data.get("prefs", {})  # prefs may be empty: then only the win counts
     (nx, px), (ny, py) = meta["pkls"].items()
     rx = {(r["id"], r["rep"]): r for r in pickle.loads(Path(px).read_bytes())}
     ry = {(r["id"], r["rep"]): r for r in pickle.loads(Path(py).read_bytes())}
