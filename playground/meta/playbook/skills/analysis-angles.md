@@ -3,11 +3,11 @@ when: planning extra analytics and charts for any question (read this first)
 ---
 Depth = angles that EXPLAIN the answer, not re-cuts of it. Names: G = answer group column, M = metric on line rows, ORDER = order id, SEG = a place/customer/category column not in the answer, yr/mon = int columns from the main date.
 Pick 3 angles by what the profile shows:
-1 Drivers (always): metric = orders x value per order (or units x avg price) per group; say which factor separates #1 from #2.
+1 Drivers (always): metric = orders x value per order (or units x avg price) per group; say which factor separates #1 from #2. A factor equal for all groups (one price) explains nothing: use customers x value per customer.
 2 Change: date spans 2+ years -> per group first vs last year and share of the total change; one year -> by month for the top 3.
 3 Contrast: M of the top 3 groups split by SEG, % within each group (groups as columns). A SEG table of the overall total explains nothing about G: never.
 4 Concentration: top-N share; top items or customers inside the leading group.
-5 Distribution (average or duration metric): count, mean, median, max per group; mean without the largest value.
+5 Distribution (average or duration metric): read average-metric-drivers (outliers, size, mix vs rate).
 6 Drill-down: take the biggest move you found (group with the largest change, peak vs low month, an outlier) and split it by SEG or by orders x value per order: say what caused it.
 Code (adapt names, same cell):
 drv = df.groupby(G).agg(m=(M,'sum'), orders=(ORDER,'nunique')).sort_values('m', ascending=False)

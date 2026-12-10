@@ -2,12 +2,12 @@
 
 > **Note from the lead engineer (after v1 was submitted):** BRIEF.md has a new section, "Growing the library": re-read it. New skill cards are expected where the evidence shows recurring gaps no card covers. Keep this note; reply to it in your next entry.
 
-Current best: v0 (seed)
+Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant 0.61, relevance 3.93)
 
 ## v0: seed = pb_v2.2.json + skills_v22
 - Baseline measured by the driver: see eval0.
 
-## v1: analysis-angles gets a recipe; follow-up explains its new item  (commit see git log)
+## v1: analysis-angles gets a recipe; follow-up explains its new item  (commit 5d1b9c4)
 - Evidence (eval0): 10 of 14 cases sit at depth 4 in both runs, none reaches 5. The low ones are the follow-ups
   (followup_add_chart, nw_followup_add_chart: 3,3,3,3; findings 2-3; they read no cards in their single step),
   wrong-period (2-3, relevance 2-3) and unanswerable (3,3). Recurring judge complaints on the 4s: the second
@@ -29,7 +29,31 @@ Current best: v0 (seed)
   date parsing tip `.astype(str).str[:10]`. Trimmed two tips to fit 4000 chars.
 - Expected: follow-ups 3 -> 4, normal cases some 4 -> 5 or fewer 3s, findings up; wrong-period relevance up.
   Must not: lose passes, push steps above ~3.2 (bigger step-2 cell is the risk), raise redundancy.
-- Result: (pending eval1)
+- Result (eval1, 28 runs): pass 28/28 (v0 27), steps 2.36 (2.82), depth 3.68 (3.50), findings 3.79 (3.68),
+  redundant 0.61 (0.89), relevance 3.93 (3.68), chart_fit 3.93 (3.96). Per case up: aov 3->4, wrong_sql_year 2->3,
+  nw_wrong_sql_quarter 2->3, nw_pivot 3->4, nw_followup 3,3->4,4; down: nw_freight_trap 4->3 (one run).
+  Chinook followup stays 3,3 (judge: the price split is trivial at a flat $0.99; it wants country/customer behind
+  the spikes). Still no 5 anywhere. Verdict: keep, new best. Depth gain is at the noise line, but every
+  secondary metric moves the right way and steps fell 0.46 (fewer step-2 errors: smaller, templated code).
+
+## v2: average-metric-drivers card; no constant-factor decompositions  (commit see git log)
+- Evidence (eval1): on average metrics the judge calls the drivers table "the same grouping re-cut" (nw_freight_trap r0:
+  "Nothing explains why Federal costs more per order"; missed: freight as % of order value, like-for-like by
+  destination, i.e. mix vs rate). Same asks in eval0 on aov_by_country (exclude largest order) and
+  nw_messy_shipping_delay (shipper x region to separate carrier from route mix). Trivial decompositions are
+  penalised: unanswerable_margin r1 "'2.2x more lines at $0.99 vs $0.99' only restates volume", followup r1
+  "price per unit flat at $0.99, adds little". Robustness asked repeatedly ("no test whether a 3-4% gap is
+  meaningful given $100+ monthly swings").
+- Hypothesis: the recipe's count x per-order split is the wrong tool when the answer itself is an average;
+  the senior moves there are outliers (median, mean without max), size ratio and mix-vs-rate like-for-like.
+- Change: new card average-metric-drivers (when: asked metric is an average/rate) with code for the 3 tests,
+  a verdict rule for each, a robustness rule (gap vs spread), and a summary pattern. analysis-angles: angle 5
+  points to it (its inline distribution text moved there, not lost); driver angle drops a factor equal across
+  groups. Workflow: step 1 tells it to read the card for average/rate metrics; follow-up drill now names "which
+  place/customer made the peak" first. Tips trimmed only in wording (no rule removed) to fit 4000 chars.
+- Expected: aov_by_country, nw_freight_trap, nw_messy_shipping_delay toward 4-5 with better findings; others flat;
+  steps may rise slightly on those 3 cases (more tables in one cell). Must not: lose passes.
+- Result: (pending eval2)
 
 ## Harness proposals
 (none yet)
