@@ -145,8 +145,19 @@ def _job(run, columns, model):
         return {"id": run["id"], "rep": run["rep"], "error": f"{type(e).__name__}: {e}"[:300]}
 
 
-def judge_many(runs: list[dict], model: str, workers: int = 6) -> list[dict]:
-    """Judge runs (each needs 'id', 'rep', 'report') in worker processes; adds 'question' if missing."""
+def judge_many(runs: list[dict], model: str, workers: int = 6, backend: str | None = None) -> list[dict]:
+    """Judge runs (each needs 'id', 'rep', 'report'); adds 'question' if missing.
+
+    backend "cli" (default since 2026-12-10): headless Claude Code on the user's Claude login (judge_cli.py),
+    no API credit. backend "api": LiteLLM + ANTHROPIC_API_KEY in worker processes (the judge used for every
+    score before that date). Override with JAZ_JUDGE=api. The two judges are NOT interchangeable: the CLI
+    judge scores ~+0.3 higher on depth/findings (13_judge_calibrate.py), so never compare across them.
+    """
+    import os
+    backend = backend or os.getenv("JAZ_JUDGE", "cli")
+    if backend == "cli":
+        from judge_cli import judge_many_cli
+        return judge_many_cli(runs, model="sonnet" if "sonnet" in model else model.rsplit("/", 1)[-1], workers=workers)
     from concurrent.futures import ProcessPoolExecutor
     from evalcore import ALL_CASES
     cases = {c.id: c for c in ALL_CASES}
@@ -154,4 +165,5 @@ def judge_many(runs: list[dict], model: str, workers: int = 6) -> list[dict]:
         r.setdefault("question", cases[r["id"]].question)
     cols = {cid: columns_of(cases[cid]) for cid in {r["id"] for r in runs}}
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(_job, runs, [cols[r["id"]] for r in runs], [model] * len(runs)))
+        out = list(pool.map(_job, runs, [cols[r["id"]] for r in runs], [model] * len(runs)))
+    return [{**j, "_judge": f"api:{model}"} if "depth" in j else j for j in out]

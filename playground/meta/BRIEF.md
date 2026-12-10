@@ -90,6 +90,9 @@ transfer, train-case fixes do not.
   runs on any schema.
 
 ## Measurement
+- Judge: since 2026-12-10 the default judge runs on the Claude login (`analyze/judge_cli.py`) and scores ~+0.3 higher
+  than the API judge that measured meta loop v4 (`meta_claude_20261210_170947`). Never compare numbers across judges;
+  a new loop must re-measure its baseline with the current judge.
 - An evaluation runs the analyst on train cases (14 cases x 2 = 28 runs, about 30-40 minutes) and
   judges every report. Budget: the driver tells you the runs left. A subset (`case_ids`, `repeat`=1)
   is a cheap smoke test for crashes, step blow-ups and unread cards, not a ranking.
