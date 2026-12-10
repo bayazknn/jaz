@@ -336,3 +336,16 @@ def analyze(
         from theme import apply_theme
         report.charts = [Chart(title=c.title, vega_lite=apply_theme(c.vega_lite)) for c in report.charts]
     return report
+
+
+DEFAULT_VARIANT = "v23"
+
+
+def analyze_default(question: str, sql: str, data: pd.DataFrame, semantic: str,
+                    previous: AnalysisReport | None = None) -> AnalysisReport:
+    """The analyze node with the anchored defaults: variant v23 + the default playbook and skills library.
+    The caller provides the LLM (e.g. `with live(QWEN): ...`)."""
+    from playbook import load_default, make_library
+    pb = load_default()
+    return analyze(question, sql, data, semantic, previous=previous, opts=VARIANTS[DEFAULT_VARIANT],
+                   guidance=pb.guidance(), skills=make_library(pb.skill_dict()))

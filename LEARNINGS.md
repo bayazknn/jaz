@@ -263,3 +263,6 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
   **40/42** (2 runs hit the 20-iteration limit: `yearly_trend_top_countries_wide`, `large_country_revenue_wide`), dq 3.64 (Δ -0.02 [-0.30, +0.19]), depth 3.50, findings 3.79, steps **4.48** (+2.19), **71 s/run** (Qwen 292, DeepSeek ~30). Redundant charts 0.45, chart fit 4.0.
 - Ergo's wasted steps: it often answers in **prose instead of code** ("I'll confirm the revenue metric ..."). JAZ executes that as Python, giving SyntaxError on `’` (30) or `\` (14): 56 SyntaxErrors in 42 runs. The fix is not a tag strip; it needs a harness or prompt rule ("every reply is one code cell"), or a hook that rejects a prose-only reply with a short reminder.
 - Verdict: no depth gain over Qwen, less reliable than both Qwen and DeepSeek. Not adopted. Opus as the analyst was not run (the user dropped it).
+
+## Anchored default (2026-12-10)
+- Decision (user): **Qwen 3.8 Flash + the Claude Code meta v1 playbook** is the default, chosen for cost. `analyze/playbooks/pb_default.json` (+ `analyze/skills_default/`, which keeps the retired card under `retired/`), `playbook.load_default()`, `analyst.analyze_default()` (variant v23). `03_hard_eval.py` defaults to `--variant v23 --playbook pb_default.json` (`--playbook none` for no playbook). The meta-loop seeds (`10_`, `11_`) default to it too.

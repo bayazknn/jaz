@@ -230,7 +230,7 @@ Return the `Playbook`."""
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seed", default=str(PLAYBOOKS / "pb_v2.2.json"))
+    ap.add_argument("--seed", default=str(PLAYBOOKS / "pb_default.json"))
     ap.add_argument("--variant", default="v23")
     ap.add_argument("--baseline", help="reuse a saved baseline_runs.json")
     ap.add_argument("--run-budget", type=int, default=168)

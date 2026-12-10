@@ -2,7 +2,7 @@
 
 Run from repo root:
   .venv/bin/python playground/11_meta_claude.py \
-      [--seed analyze/playbooks/pb_v2.2.json --seed-skills analyze/skills_v22] \
+      [--seed analyze/playbooks/pb_default.json --seed-skills analyze/skills_default] \
       [--baseline out/improve_v3_20261210_131816/baseline_runs.json] [--run-budget 168] [--model opus]
   .venv/bin/python playground/11_meta_claude.py --resume-loop out/meta_claude_<stamp>   # continue after a crash
 
@@ -206,8 +206,8 @@ def table(rows: list[tuple[str, dict]]) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seed", default=str(HERE / "analyze/playbooks/pb_v2.2.json"))
-    ap.add_argument("--seed-skills", default=str(HERE / "analyze/skills_v22"))
+    ap.add_argument("--seed", default=str(HERE / "analyze/playbooks/pb_default.json"))
+    ap.add_argument("--seed-skills", default=str(HERE / "analyze/skills_default"))
     ap.add_argument("--baseline", default=str(OUT / "improve_v3_20261210_131816/baseline_runs.json"),
                     help="runs JSON of the seed on train cases (variant v23, judge v2); '' = measure it")
     ap.add_argument("--run-budget", type=int, default=168)

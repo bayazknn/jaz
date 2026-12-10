@@ -12,6 +12,7 @@ One line per idea. Status: 💭 raw · 🧪 trying · ✅ works · 🪦 dead (sa
 Verified facts and results live in `LEARNINGS.md`.
 
 ## Next for the analyze agent
+**Default analyze node (anchored 2026-12-10):** `analyst.analyze_default()` = variant v23 + `analyze/playbooks/pb_default.json` (= Claude Code meta v1) + `analyze/skills_default/`, on Qwen 3.8 Flash.
 - 💭 Harder cases: ambiguous questions, messy data (nulls, dupes), 100k+ rows, pivot requests, phase-1 SQL that's subtly wrong (agent should flag it).
 - 💭 Pre-bind `pd`/`np` + a `metrics` helper object (canonical metric functions) and measure the drop in steps.
 - 💭 Offline self-improvement: meta-agent (Sonnet) reads Qwen trajectories (`out/traj`), writes a playbook, and we re-run the eval to measure the gain.
@@ -27,6 +28,13 @@ Verified facts and results live in `LEARNINGS.md`.
 5. ✅ Improvement loop #1: Sonnet meta-agent playbook → holdout steps −57% (5.21 → 2.25), 24/24 (see LEARNINGS)
 5b. ✅ Transfer test on Northwind: steps transfer (6.56 → 2.56), v1 over-dedupes without a row key → v1.1 fixes it: 36/36 NW, 48/48 Chinook
 5e. ✅ Meta-loop v2 (both DBs, wide, depth objective): holdout depth +0.24 [CI +0.05,+0.45], redundant charts −0.36, steps flat, $0.72 meta. Next: follow-up keep-previous tip; round 2 seeded from v2 to grow the library.
+## TODO (2026-12-10, user-set direction; baseline = Qwen 3.8 Flash + pb_default + variant v23)
+6a. 📋 Find relevant skill libraries on the web (data-analysis / EDA / business-analytics skill collections, analyst playbooks) and adapt the useful cards to our format (schema-agnostic, profile-role placeholders, `when` line, append-only library). Measure on holdout x3 with the CLI judge.
+6b. 📋 New harness: idea → plan → execute.
+   - 6b-1 an LLM call that proposes analysis ideas (tables/charts beyond the answer) from the question, the data profile and the skills, with a self-reflection loop (critique: relevant? explains the answer? redundant? feasible with these columns?)
+   - 6b-2 an LLM call that consolidates and refines the ideas into a short, ordered task list for the JAZ agent (each task: output table/chart, columns, method, finding to state)
+   - 6b-3 the JAZ agent works through the tasks in a loop (one task or a few per step; returns the AnalysisReport)
+   Compare with the single-agent baseline on depth/findings (dq), pass, steps and wall time.
 5l. 🔬 Analyst model: DeepSeek V4.1 Flash ~10x faster than Qwen, depth +0.19 pooled (not yet significant), more steps (KeyErrors); Amazon Ergo 1.0 no gain, 40/42, prose-as-code steps. Next: tune the playbook for DeepSeek with the meta loop (fast evals), x3 on all 28 cases.
 5k. ✅ Meta-agent as a headless Claude Code session (append-only library, ledger, driver-owned measurement): disciplined and auditable, but holdout dq +0.06 (noise), same as the Opus LLM meta-agent. Next: more and harder cases per eval (power), then rerun the loop on the CLI judge. 💡 Also test Qwen reasoning off/capped for speed (model settings frozen for now).
 5j. ✅ Judge on the Claude login (`judge_cli.py`, default): stabler (depth self-r 1.00) but +0.3 vs the API judge; never compare across judges.

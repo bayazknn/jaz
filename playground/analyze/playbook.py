@@ -13,6 +13,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 SKILLS_DIR = Path(__file__).parent / "skills"
+# The anchored default playbook (workflow + tips + skills library) for the analyze node.
+DEFAULT_PLAYBOOK = Path(__file__).parent / "playbooks" / "pb_default.json"
+DEFAULT_SKILLS_DIR = Path(__file__).parent / "skills_default"  # same cards as markdown (+ retired/)
 
 
 @dataclass
@@ -102,3 +105,8 @@ def make_library(cards: dict[str, tuple[str, str]]):
         f"  - {name}: {when}" for name, (when, _) in sorted(cards.items()))
     cls = type("SkillLibrary", (_SkillLibraryBase,), {"__doc__": catalog})
     return cls(cards)
+
+
+def load_default() -> "Playbook":
+    """The anchored default playbook (meta v1, 2026-12-10). Use with analyst variant "v23"."""
+    return Playbook.load(DEFAULT_PLAYBOOK)
