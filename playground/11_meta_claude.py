@@ -214,7 +214,7 @@ def main():
     a = ap.parse_args()
 
     if a.resume_loop:
-        out = Path(a.resume_loop)
+        out = Path(a.resume_loop).resolve()
         st = json.loads((out / "state.json").read_text())
     else:
         out = OUT / f"meta_claude_{datetime.now():%Y%m%d_%H%M%S}"
