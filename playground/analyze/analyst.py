@@ -328,7 +328,8 @@ def analyze(
         from jaz import get_config
         from dataprofile import profile as _profile
         from planner import Planner, render_tasks
-        guide = "\n\n".join(c for c in ((skills.card("analysis-angles"), skills.card("chart-forms")) if skills is not None else ()) if c)
+        guide_cards = ("analysis-angles", "insight-tables", "insight-checks", "change-attribution", "chart-forms")  # missing cards are skipped
+        guide = "\n\n".join(f"## {n}\n{c}" for n in guide_cards if skills is not None and (c := skills.card(n)))
         plan = Planner(get_config().llm.model_info.name).plan(question, sql, _profile(data), guide, previous)
         inputs["tasks"] = plan["tasks"]
         check = ("" if plan["answerable"] == "yes" else

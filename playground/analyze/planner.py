@@ -32,7 +32,7 @@ user understand the answer. More ideas is better here: a reviewer will remove th
 so do not hold back and do not stop early.
 
 How to brainstorm (do all 3 passes):
-Pass A. Go through the angles below one by one. For each angle, write every idea you can find.
+Pass A. Go through the angles below one by one, using the methods in the GUIDE. For each angle, write every idea you can find.
 Pass B. Go through every column in the DATA PROFILE that is not in the answer (dates, places,
         customers, products, categories, employees, measures). For each one, ask: "can this column
         explain the answer?" If yes, write an idea that uses it.
@@ -48,13 +48,19 @@ Rules:
    - concentration: how much the top items or customers make up.
    - distribution: spread, median, outliers (good for averages and durations).
    - drilldown: split the biggest group or the biggest change to find the cause.
+   - explanations: test two competing explanations side by side and say which wins (volume vs value
+     per event, breadth vs intensity, rank by one measure vs another, new vs existing, mix vs rate).
+   - checks: a quick test from the GUIDE that may reveal something (outstanding leader or near tie,
+     evenness, laggard, share shift, change point, outlier, two measures that move together).
+   - attribution: which segments explain a change between two periods (share of the change), and for
+     averages or ratios whether mix or rate moved.
 3. Use only column names from the DATA PROFILE. Copy them exactly, letter by letter.
 4. Use many different columns from the profile, not only the columns in the question.
 5. Two ideas with the same grouping and the same measure are the SAME idea. Do not repeat.
 6. Be concrete: name the grouping columns, the measure and how to compute it.
 
 Reply with ONLY a JSON array inside a ```json block. Each item has exactly these keys:
-{"title": "...", "angle": "answer|drivers|change|segment|concentration|distribution|drilldown",
+{"title": "...", "angle": "answer|drivers|change|segment|concentration|distribution|drilldown|explanations|checks|attribution",
  "output": "table|chart", "columns": ["exact column names"], "method": "how to compute, one or two sentences",
  "why_it_helps": "what the user learns, one sentence"}
 
