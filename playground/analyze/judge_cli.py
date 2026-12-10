@@ -51,9 +51,9 @@ VOLUME_NOTE = (
     "OUTPUT VOLUME (for calibration, not a score by itself):\n"
     "- this report: {tables} extra tables, {charts} charts\n"
     "- the reference system on this same question: {ref_tables:.1f} extra tables, {ref_charts:.1f} charts on average\n"
-    "Judge depth by what the outputs EXPLAIN, not by how many there are. Outputs above the reference "
-    "earn nothing by themselves; count re-cuts among them as redundancy. Fewer outputs than the reference "
-    "are fine when they explain more.")
+    "Judge depth by what the outputs EXPLAIN, not by how many there are. An extra table that answers its own "
+    "question (a stated conclusion and comparison columns) counts even above the reference; re-cuts and "
+    "repeated charts earn nothing and count as redundancy. Fewer outputs than the reference are fine when they explain more.")
 
 
 def load_reference() -> dict:

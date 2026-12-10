@@ -16,7 +16,7 @@ from jaz.hooks import ReturnType
 from jaz.repl import PythonREPL
 
 
-JUDGE_VERSION = "ins"  # bump when the rubric changes; tags every judgement (compare only equal tags)
+JUDGE_VERSION = "ins2"  # ins2 (2026-12-11): tables weigh most for insight (user feedback); ins = first insight score  # bump when the rubric changes; tags every judgement (compare only equal tags)
 
 
 @dataclass
@@ -49,6 +49,10 @@ class Judgement:
       the report did not use, each as a concrete instruction ("revenue by billing country for the top genre").
     - `insight` (1-5): what a business user LEARNS that they could not see in the answer table alone.
       Count only findings stated in the summary or in table/chart titles AND backed by a table or chart.
+      The extra TABLES are the main evidence: read each table's TITLE (does it state a conclusion with a
+      number?) and its COLUMNS (does it put the deciding quantities side by side: count, value per event,
+      ratio, share of a change, rank by two measures, a test result?). A table that answers its own
+      question this way is worth more than a chart; charts usually repeat tables, so weigh them little.
         1 = nothing beyond the answer.
         2 = obvious facts: the leader leads, totals, shares, "X is highest".
         3 = one non-obvious finding with a number (a reversal, a gap, a concentration).
@@ -81,7 +85,7 @@ def _table(t: pd.DataFrame, n: int) -> str:
 def digest(report) -> str:
     parts = [f"ANSWER TABLE ({len(report.answer_table)} rows): {_table(report.answer_table, 5)}"]
     for title, t in report.extra_tables.items():
-        parts.append(f"EXTRA TABLE '{title}' ({len(t)} rows): {_table(t, 3)}")
+        parts.append(f"EXTRA TABLE '{title}' ({len(t)} rows): {_table(t, 5)}")
     for c in report.charts:
         spec = c.vega_lite
         layers = spec.get("layer") or [spec]
@@ -114,7 +118,8 @@ How to judge:
 3. Compare with `available_columns`: which informative columns (dates, geography, segments, prices,
    quantities) were ignored although they would explain the answer?
 4. Ask what the user learns that is NOT visible in the answer table: which findings are non-obvious,
-   and does any table test two possible explanations against each other?
+   and does any table test two possible explanations against each other? Judge this mainly from the
+   extra tables' titles (stated conclusions) and columns (comparisons side by side), not from the charts.
 5. Write `evidence`, then the scores.
 
 Calibration:
