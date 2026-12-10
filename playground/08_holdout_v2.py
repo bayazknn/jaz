@@ -68,14 +68,16 @@ def main():
         for r in runs:
             cases.setdefault(r["id"], []).append({"pass": r["passed"], "steps": r["steps"], "depth": r.get("judge", {}).get("depth", 1),
                                                   "redund": r.get("judge", {}).get("redundant_charts", 0),
-                                                  "find": r.get("judge", {}).get("findings_quality", 3)})
+                                                  "find": r.get("judge", {}).get("findings_quality", 3),
+                                                  # primary metric: depth and findings together (less noise than either alone)
+                                                  "dq": (r.get("judge", {}).get("depth", 1) + r.get("judge", {}).get("findings_quality", 3)) / 2})
         per[p] = cases
         print(f"{stem:30} {s['passed']}/{s['runs']} steps {s['mean_steps']} depth {s['mean_depth']} persp {s['mean_perspectives']} "
               f"redund {s['mean_redundant_charts']} relev {s['mean_relevance']} findings {s['mean_findings_quality']} "
               f"chart {s['mean_chart_fit']} reads {s['skill_reads']}", flush=True)
     base = a.playbooks[0]
     for p in a.playbooks[1:]:
-        for k in ("depth", "find", "steps", "redund"):
+        for k in ("dq", "depth", "find", "steps", "redund"):
             d, lo, hi = boot_diff(per[base], per[p], k)
             print(f"  {p} vs {base}: Δ{k} {d:+.2f}  95% CI [{lo:+.2f}, {hi:+.2f}]")
     print(f"results: {out}")
