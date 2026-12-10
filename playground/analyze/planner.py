@@ -27,11 +27,12 @@ You get:
 - DATA PROFILE: the columns of the data, their roles (dates, dimensions, measures, ids), ranges and top values.
 - GUIDE: what good analysis angles look like.
 
-Your job: suggest 8 different analyses (tables or charts) that help the user understand the answer.
+Your job: suggest different analyses (tables or charts) that help the user understand the answer.
+Suggest as many as are truly useful; quality matters more than quantity.
 
 Rules:
 1. Idea 1 is the direct answer to the QUESTION, exactly as asked.
-2. Ideas 2-8 must each use one of these angles:
+2. Every other idea must use one of these angles:
    - drivers: WHY the answer looks like this (for example metric = number of orders x value per order).
    - change: how it changed over time (needs a date column with 2 or more periods).
    - segment: where it differs by a place, customer or category column NOT used in the answer.
@@ -78,35 +79,48 @@ Reply with ONLY a JSON object inside a ```json block:
 PLAN_SYSTEM = """You turn analysis ideas into a short task list for a pandas programmer. You do NOT write code.
 
 You get the QUESTION, the DATA PROFILE and the reviewed IDEAS (JSON).
-Make 4 to 6 tasks:
-- Task 1 is always the answer table, exactly what the QUESTION asks (the right rows, sorted, limited).
-- Then 3 to 5 tasks from the ideas that explain the answer best. Prefer different angles.
-- At most 3 tasks make a chart. A chart task names the table it draws from.
-- If the data cannot fully answer the QUESTION (the SQL uses another period or filter, or the needed
-  measure is not in the profile), task 1 is: "Check what the data covers and warn". Then the other
-  tasks are context, with titles that say "context". Never plan an invented answer.
 
-Each task has exactly these keys:
-{"id": 1, "title": "...", "output": "answer_table|extra_table|chart",
- "columns": ["exact column names from the profile"],
- "steps": "how to compute it in pandas words, 1 to 3 short sentences",
- "chart": null or {"form": "bar|line|heatmap|scatter|stacked_bar", "x": "...", "y": "...", "color": "... or null", "from_task": 2},
- "finding": "the sentence to write in the summary, with {placeholders} for numbers"}
+First, check if the data can answer the QUESTION. Do these 3 checks:
+1. MEASURE: write down the measure the QUESTION asks for (for example revenue, profit, margin, count,
+   average delivery days). Find every column needed to compute it in the DATA PROFILE.
+   Profit and margin need a cost column. Revenue needs price and quantity (or an amount column).
+   If a needed column is not in the profile, the measure is MISSING.
+2. PERIOD AND FILTER: does the SQL keep the period and filters the QUESTION asks for? A different year
+   or filter means the data covers something else.
+3. ROWS: does the profile say the extract is empty?
+Set "answerable": "yes" only if all 3 checks pass. Otherwise "partly" or "no", and list what is missing.
+
+Then make the task list. Choose the tasks that explain the answer best; quality matters more than quantity.
+- If answerable is "yes": task 1 is the answer table, exactly what the QUESTION asks (the right rows,
+  sorted, limited). Then the tasks from the ideas that explain the answer best, with different angles.
+- If answerable is "partly" or "no": task 1 is "Check what the data covers and warn". NEVER plan the
+  missing measure, and never plan a stand-in for it (no proxy, no estimate). The other tasks show
+  only what the data really has, and every title starts with "Context:".
+- Make a chart only where a picture shows the finding better than the table. A chart task names the table it draws from.
+
+Reply with ONLY a JSON object inside a ```json block, with exactly these keys:
+{"answerable": "yes|partly|no",
+ "missing": ["what the data lacks, for example 'cost column for profit'"],
+ "tasks": [
+   {"id": 1, "title": "...", "output": "answer_table|extra_table|chart",
+    "columns": ["exact column names from the profile"],
+    "steps": "how to compute it in pandas words, 1 to 3 short sentences",
+    "chart": null or {"form": "bar|line|heatmap|scatter|stacked_bar", "x": "...", "y": "...", "color": "... or null", "from_task": 2},
+    "finding": "the sentence to write in the summary, with {placeholders} for numbers"}
+ ]}
 
 Example task:
 {"id": 2, "title": "Why the top group leads: orders vs value per order", "output": "extra_table",
  "columns": ["Category", "OrderId", "UnitPrice", "Quantity"],
  "steps": "Revenue = UnitPrice * Quantity per row. Group by Category: sum revenue, count distinct OrderId, revenue per order. Sort by revenue.",
  "chart": null,
- "finding": "{top} leads because it has {x}x more orders than {second}, not bigger orders"}
-
-Reply with ONLY a JSON array of tasks inside a ```json block."""
+ "finding": "{top} leads because it has {x}x more orders than {second}, not bigger orders"}"""
 
 FOLLOW_UP_NOTE = """
 
 This is a FOLLOW-UP request on the same data. The previous report already has these tables and charts:
 {existing}
-Suggest ideas ONLY for the new request, plus 1 or 2 ideas that explain what the new request shows.
+Suggest ideas ONLY for the new request, plus a few ideas that explain what the new request shows.
 Do not repeat what the previous report already has."""
 
 
@@ -120,13 +134,32 @@ def _json(text: str):
     return json.loads(body[start:end + 1])
 
 
+# Output caps applied in code (not in the prompts), set to the anchored default harness's average output:
+# default (Qwen + pb_default, variant v23) on holdout x3 makes 2.93 extra tables and 2.14 charts per report
+# (out/holdout_v2_20261210_203706/qwen_pb_meta_20261210_170947@v23). The answer table is always kept.
+DEFAULT_CAPS = {"answer_table": 1, "extra_table": 3, "chart": 2}
+
+
+def cap_tasks(tasks: list[dict], caps: dict[str, int] = DEFAULT_CAPS) -> list[dict]:
+    """Keep tasks in plan order (best first) until each output type reaches its cap."""
+    seen: dict[str, int] = {}
+    kept = []
+    for t in tasks:
+        kind = str(t.get("output", "extra_table"))
+        if seen.get(kind, 0) < caps.get(kind, caps["extra_table"]):
+            seen[kind] = seen.get(kind, 0) + 1
+            kept.append(t)
+    return kept
+
+
 class Planner:
     def __init__(self, model: str, propose_temperature: float = 1.0, low_temperature: float = 0.2,
-                 reflect_rounds: int = 2, timeout: int = 240):
+                 reflect_rounds: int = 1, caps: dict[str, int] | None = None, timeout: int = 240):
         self.model = model
         self.hot = LiteLLM(model=model, temperature=propose_temperature, timeout=timeout)
         self.cold = LiteLLM(model=model, temperature=low_temperature, timeout=timeout)
         self.reflect_rounds = reflect_rounds
+        self.caps = caps or DEFAULT_CAPS
         self.log: list[dict] = []
 
     def _call(self, llm: LiteLLM, system: str, user: str, stage: str):
@@ -158,11 +191,26 @@ class Planner:
             ideas = rv.get("ideas") or ideas
             if not rv.get("dropped") and not rv.get("added"):  # nothing dropped or added: converged
                 break
-        tasks = self._call(self.cold, PLAN_SYSTEM + note, f"{ctx}\n\nIDEAS:\n{json.dumps(ideas, indent=1)}", "plan")
-        if isinstance(tasks, dict):
-            tasks = tasks.get("tasks", [])
-        return {"ideas": ideas, "reviews": reviews, "tasks": tasks, "calls": self.log,
-                "secs": round(sum(c["secs"] for c in self.log), 1)}
+        out = self._call(self.cold, PLAN_SYSTEM + note, f"{ctx}\n\nIDEAS:\n{json.dumps(ideas, indent=1)}", "plan")
+        if isinstance(out, list):  # old shape: tasks only
+            out = {"answerable": "yes", "missing": [], "tasks": out}
+        answerable = str(out.get("answerable", "yes")).lower().strip()
+        missing = [str(m) for m in (out.get("missing") or [])]
+        tasks = cap_tasks([t for t in (out.get("tasks") or []) if isinstance(t, dict)], self.caps)
+        if answerable != "yes":  # enforce the lock in code: never let a plan carry a stand-in answer
+            gap = "; ".join(missing) or "see the checks"
+            warn = {"id": 1, "title": "Check what the data covers and warn", "output": "answer_table", "columns": [],
+                    "steps": f"Do NOT compute the asked measure or any stand-in. Return an empty or partial answer table. Missing: {gap}.",
+                    "chart": None, "finding": f"The data cannot answer the question as asked: {gap}."}
+            rest = [t for t in tasks if t.get("output") != "answer_table"]
+            for t in rest:
+                if not str(t.get("title", "")).lower().startswith("context"):
+                    t["title"] = "Context: " + str(t.get("title", ""))
+            tasks = [warn] + rest
+        for i, t in enumerate(tasks, 1):
+            t["id"] = i
+        return {"answerable": answerable, "missing": missing, "ideas": ideas, "reviews": reviews, "tasks": tasks,
+                "calls": self.log, "secs": round(sum(c["secs"] for c in self.log), 1)}
 
 
 def render_tasks(tasks: list[dict]) -> str:

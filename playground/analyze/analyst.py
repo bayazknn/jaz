@@ -331,8 +331,11 @@ def analyze(
         guide = "\n\n".join(c for c in ((skills.card("analysis-angles"), skills.card("chart-forms")) if skills is not None else ()) if c)
         plan = Planner(get_config().llm.model_info.name).plan(question, sql, _profile(data), guide, previous)
         inputs["tasks"] = plan["tasks"]
+        check = ("" if plan["answerable"] == "yes" else
+                 f"\nPlanner check: the data CANNOT fully answer the question ({'; '.join(plan['missing']) or 'see task 1'}). "
+                 "Do not compute the asked measure or any stand-in for it; warn exactly what the fetch step must add.")
         tasks_txt = ("\n\nTasks (a plan made for you before you started; also in the variable `tasks`). "
-                     "Work through them in order:\n" + render_tasks(plan["tasks"]))
+                     "Work through them in order:" + check + "\n" + render_tasks(plan["tasks"]))
     with ConfigOverride(repl=sandbox(opts)):
         report = invoke(
             ReturnType(AnalysisReport),
