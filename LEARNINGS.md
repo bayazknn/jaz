@@ -280,3 +280,9 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 - The lock fixed fake profit (3/3 pass on `nw_unanswerable_profit_wide`), but the answerable field itself is unreliable: yes / no / partly across the 3 reps. In the "yes" rep the analyst's own tip still caught it. Failures: 1 top-5 miss, and 1 run hit the iteration limit (20) on `nw_ambiguous_best_products_wide` with a 7-task plan.
 - Uncapped, the planner made fewer outputs than the default (2.37 extra tables and 1.56 charts against 2.93 and 2.14), so volume did not cause the v1 gain. Planner cost: 218 s per run.
 - Files: `out/holdout_v2_20261210_220016/`, `out/rejudge_volref_default/`, `out/review_holdout_default_vs_planner_v2.html`.
+
+### Planner v3: brainstorm as many ideas as possible, up to 4 review rounds (2026-12-10, `analyze/planner.py` dafdc8a)
+- Holdout x3, both sides judged `cli:sonnet+volref`: **38/42**, dq 3.58 (Δ -0.13 [-0.37, +0.08]), depth -0.14, findings -0.12, steps 3.17 (+0.88), **700 s/run (+408*)**. Worse than v2 and slower. More ideas do not mean more depth.
+- Each run kept 11.2 ideas after review and made 4.1 tasks (max 7). Review rounds used: 2 in 21 runs, 3 in 14, 4 in 6; the early stop ends the loop once a round drops and adds nothing. The planner alone takes 514 s per run.
+- **Plans repeat a fan-out bug.** On `yearly_trend_top_countries_wide` all 3 plans say "sum Total across all rows". In the wide extract Total is an invoice-level value repeated on every line, so all 3 runs fail the top-5 check (0% matched). The planner never sees the duplicates card, and the analyst follows the plan over its own tip. This is the same failure as v1's profit proxy: **the plan's steps override the analyst's safety knowledge.** Any future planner must see the row-key/grain facts from the profile, or leave the arithmetic to the analyst.
+- Files: `out/holdout_v2_20261210_222332/`, `out/review_holdout_default_vs_planner_v3.html`.
