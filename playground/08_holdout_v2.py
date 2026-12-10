@@ -76,7 +76,7 @@ def main():
                                                   "dq": (r.get("judge", {}).get("depth", 1) + r.get("judge", {}).get("findings_quality", 3)) / 2})
         per[p] = cases
         print(f"{stem:30} {s['passed']}/{s['runs']} steps {s['mean_steps']} depth {s['mean_depth']} persp {s['mean_perspectives']} "
-              f"redund {s['mean_redundant_charts']} relev {s['mean_relevance']} findings {s['mean_findings_quality']} "
+              f"redund {s['mean_redundant_charts']} relev {s['mean_relevance']} findings {s['mean_findings_quality']} insight {s.get('mean_insight')} "
               f"chart {s['mean_chart_fit']} reads {s['skill_reads']}", flush=True)
     base = a.playbooks[0]
     for p in a.playbooks[1:]:

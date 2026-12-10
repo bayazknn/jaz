@@ -18,7 +18,7 @@ _spec = importlib.util.spec_from_file_location("holdout_v2", HERE / "08_holdout_
 h = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(h)
 
-KEYS = ("dq", "depth", "find", "steps", "secs", "redund")
+KEYS = ("dq", "depth", "find", "insight", "steps", "secs", "redund")
 
 
 def per_case(path: Path) -> dict:
@@ -28,7 +28,7 @@ def per_case(path: Path) -> dict:
         j = r.get("judge", {})
         d, f = j.get("depth", 1), j.get("findings_quality", 3)
         cases.setdefault(r["id"], []).append({"pass": r["passed"], "steps": r["steps"], "secs": r["seconds"], "depth": d,
-                                              "find": f, "dq": (d + f) / 2, "redund": j.get("redundant_charts", 0)})
+                                              "find": f, "dq": (d + f) / 2, "insight": j.get("insight", 0), "redund": j.get("redundant_charts", 0)})
     return cases
 
 

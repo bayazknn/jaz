@@ -50,7 +50,7 @@ def column(r: dict | None, j: dict | None) -> str:
     out = [f"<div class=col><p class=meta>{badge} {r['steps']} steps · {r['repl_errors']} errors"
            + (f" · skills read: {escape(', '.join(r.get('skills_read', [])) or '-')}" if "skills_read" in r else "") + "</p>"]
     if j:
-        out.append(f"<div class=judge><b>depth {j['depth']}/5</b> · relevance {j['relevance']}/5 · chart fit {j.get('chart_fit', '-')}/5 · findings {j.get('findings_quality', '-')}/5 · redundant charts {j['redundant_charts']}"
+        out.append(f"<div class=judge><b>depth {j['depth']}/5</b> · relevance {j['relevance']}/5 · chart fit {j.get('chart_fit', '-')}/5 · findings {j.get('findings_quality', '-')}/5 · <b>insight {j.get('insight', '-')}/5</b> · redundant charts {j['redundant_charts']}"
                    f"<br><b>perspectives ({len(j['perspectives'])}):</b> {escape('; '.join(j['perspectives']))}"
                    f"<br><b>missed:</b> {escape('; '.join(j['missed_opportunities']))}"
                    + (f"<br><b>judge evidence:</b> {escape(' / '.join(j['evidence']))}" if j.get('evidence') else "") + "</div>")
@@ -94,7 +94,7 @@ def main():
         rs = [runs[i] for i in ids if i in runs]
         return (f"{sum(r['passed'] for r in rs)}/{len(rs)} pass · {st.mean(r['steps'] for r in rs):.2f} steps · "
                 f"depth {st.mean(j['depth'] for j in jj):.2f} · perspectives {st.mean(len(j['perspectives']) for j in jj):.2f} · "
-                f"redundant {st.mean(j['redundant_charts'] for j in jj):.2f} · chart fit {st.mean(j.get('chart_fit', 3) for j in jj):.2f} · findings {st.mean(j.get('findings_quality', 3) for j in jj):.2f} · charts {st.mean(len(r['report'].charts) for r in rs if r['report']):.2f}") if jj else ""
+                f"redundant {st.mean(j['redundant_charts'] for j in jj):.2f} · chart fit {st.mean(j.get('chart_fit', 3) for j in jj):.2f} · findings {st.mean(j.get('findings_quality', 3) for j in jj):.2f} · insight {st.mean(j.get('insight', 0) for j in jj):.2f} · charts {st.mean(len(r['report'].charts) for r in rs if r['report']):.2f}") if jj else ""
 
     head = (f"<table class=sum><tr><th></th><th>{escape(a.labels[0])}</th><th>{escape(a.labels[1])}</th></tr>"
             f"<tr><td>all cases (rep 0)</td><td>{agg(lr, lj, ids)}</td><td>{agg(rr, rj, ids)}</td></tr></table>")

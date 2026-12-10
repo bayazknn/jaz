@@ -16,6 +16,9 @@ from jaz.hooks import ReturnType
 from jaz.repl import PythonREPL
 
 
+JUDGE_VERSION = "ins"  # bump when the rubric changes; tags every judgement (compare only equal tags)
+
+
 @dataclass
 class Judgement:
     """Your assessment of one analysis report. Fill `evidence` first; the scores must follow from it.
@@ -44,6 +47,17 @@ class Judgement:
       helps answer or explain it; 1 = padding unrelated to it).
     - `missed_opportunities`: up to 3 of the most valuable angles the available columns allowed but
       the report did not use, each as a concrete instruction ("revenue by billing country for the top genre").
+    - `insight` (1-5): what a business user LEARNS that they could not see in the answer table alone.
+      Count only findings stated in the summary or in table/chart titles AND backed by a table or chart.
+        1 = nothing beyond the answer.
+        2 = obvious facts: the leader leads, totals, shares, "X is highest".
+        3 = one non-obvious finding with a number (a reversal, a gap, a concentration).
+        4 = several non-obvious findings, and at least one table TESTS competing explanations
+            (volume vs value per unit, breadth vs intensity, rank by one measure vs rank by another,
+            growth from new vs existing members) and says which one wins, with numbers.
+        5 = surprising findings that would change a decision (a rank flip, a hidden concentration, a trend
+            the total hides, a data issue that inflates the answer), each evidenced, titles stating the
+            conclusion. Rare.
     - `chart_fit` (1-5): do the chart forms fit their jobs (ranking -> sorted bars, trend -> line over
       ordered time, pivot -> heatmap or a few lines, relationship -> scatter; no pie of many slices, no
       dual axis, at most ~8 colors, titles state the takeaway)? 3 if there are no charts.
@@ -57,6 +71,7 @@ class Judgement:
     findings_quality: int = 3
     missed_opportunities: list[str] = field(default_factory=list)
     chart_fit: int = 3
+    insight: int = 2
 
 
 def _table(t: pd.DataFrame, n: int) -> str:
@@ -98,7 +113,9 @@ How to judge:
 2. Ask of each remaining angle: does it explain the answer (why, what changed, where it differs), or only add a view?
 3. Compare with `available_columns`: which informative columns (dates, geography, segments, prices,
    quantities) were ignored although they would explain the answer?
-4. Write `evidence`, then the scores.
+4. Ask what the user learns that is NOT visible in the answer table: which findings are non-obvious,
+   and does any table test two possible explanations against each other?
+5. Write `evidence`, then the scores.
 
 Calibration:
 - More tables or charts is not more depth. Six re-cuts of one grouping are a 2; two angles that explain the answer beat them.

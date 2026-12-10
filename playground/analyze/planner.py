@@ -101,7 +101,8 @@ Set "answerable": "yes" only if all 3 checks pass. Otherwise "partly" or "no", a
 
 Then make the task list. Choose the tasks that explain the answer best; quality matters more than quantity.
 - If answerable is "yes": task 1 is the answer table, exactly what the QUESTION asks (the right rows,
-  sorted, limited). Then the tasks from the ideas that explain the answer best, with different angles.
+  sorted, limited). It must also show the measure used to rank, filter or sort the rows (for example
+  the total that defines "top 5"), next to anything else the question asks for. Then the tasks from the ideas that explain the answer best, with different angles.
 - If answerable is "partly" or "no": task 1 is "Check what the data covers and warn". NEVER plan the
   missing measure, and never plan a stand-in for it (no proxy, no estimate). The other tasks show
   only what the data really has, and every title starts with "Context:".
@@ -113,7 +114,7 @@ Reply with ONLY a JSON object inside a ```json block, with exactly these keys:
  "tasks": [
    {"id": 1, "title": "...", "output": "answer_table|extra_table|chart",
     "columns": ["exact column names from the profile"],
-    "steps": "how to compute it in pandas words, 1 to 3 short sentences",
+    "steps": "WHAT to compare, 1 to 3 short sentences (the programmer decides the code)",
     "chart": null or {"form": "bar|line|heatmap|scatter|stacked_bar", "x": "...", "y": "...", "color": "... or null", "from_task": 2},
     "finding": "the sentence to write in the summary, with {placeholders} for numbers"}
  ]}

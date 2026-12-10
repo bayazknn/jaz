@@ -17,7 +17,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import fields
 
-from judge import TASK, Judgement, columns_of, digest
+from judge import JUDGE_VERSION, TASK, Judgement, columns_of, digest
 
 SCHEMA = {
     "type": "object",
@@ -30,6 +30,7 @@ SCHEMA = {
         "findings_quality": {"type": "integer", "minimum": 1, "maximum": 5},
         "missed_opportunities": {"type": "array", "items": {"type": "string"}, "maxItems": 3},
         "chart_fit": {"type": "integer", "minimum": 1, "maximum": 5},
+        "insight": {"type": "integer", "minimum": 1, "maximum": 5},
     },
     "required": [f.name for f in fields(Judgement)],
 }
@@ -82,7 +83,7 @@ def judge_run_cli(run: dict, columns: list[str], model: str = "sonnet", effort: 
         return {"id": run["id"], "rep": run["rep"], "error": "no report"}
     user = (f"question: {run.get('question', '')}\n\navailable_columns: {columns}\n\n"
             f"report (digest):\n{digest(rep)}")
-    tag = f"cli:{model}"
+    tag = f"cli:{model}+{JUDGE_VERSION}"
     if reference:
         user += "\n\n" + VOLUME_NOTE.format(tables=len(rep.extra_tables), charts=len(rep.charts),
                                             ref_tables=reference["extra_tables"], ref_charts=reference["charts"])

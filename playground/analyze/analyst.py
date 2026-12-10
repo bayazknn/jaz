@@ -335,7 +335,9 @@ def analyze(
                  f"\nPlanner check: the data CANNOT fully answer the question ({'; '.join(plan['missing']) or 'see task 1'}). "
                  "Do not compute the asked measure or any stand-in for it; warn exactly what the fetch step must add.")
         tasks_txt = ("\n\nTasks (a plan made for you before you started; also in the variable `tasks`). "
-                     "Work through them in order:" + check + "\n" + render_tasks(plan["tasks"]))
+                     "Work through them in order:" + check + "\n" + render_tasks(plan["tasks"])
+                     + "\nThe task steps say WHAT to compare; you decide HOW. Your tips and skill cards win over any "
+                       "step that contradicts them (row grain, duplicates, metric definitions).")
     with ConfigOverride(repl=sandbox(opts)):
         report = invoke(
             ReturnType(AnalysisReport),

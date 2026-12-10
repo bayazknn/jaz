@@ -99,6 +99,7 @@ def summarize(runs: list[dict]) -> dict:
         "mean_redundant_charts": round(statistics.mean(j["redundant_charts"] for j in js), 2) if js else None,
         "mean_relevance": round(statistics.mean(j["relevance"] for j in js), 2) if js else None,
         "mean_findings_quality": round(statistics.mean(j.get("findings_quality", 3) for j in js), 2) if js else None,
+        "mean_insight": round(statistics.mean(j.get("insight", 0) for j in js), 2) if js else None,
         "mean_chart_fit": round(statistics.mean(j.get("chart_fit", 3) for j in js), 2) if js else None,
         "judge_errors": sum(1 for r in runs if "depth" not in r.get("judge", {})),
         "skill_reads": dict(Counter(n for r in runs for n in r.get("skills_read", []))),
