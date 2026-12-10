@@ -46,6 +46,25 @@ another card, or retired, but never silently deleted. Retiring or merging means:
 evidence. The driver rejects a version in which a previously active card disappears without this.
 Prefer improving a card that is read but not applied over replacing it.
 
+## Growing the library (expected, not optional)
+The library should grow. A good loop leaves the analyst more data-science know-how than it started
+with, not only a reworded version of the same cards. Add a new card when the evidence shows a
+recurring gap that no existing card covers: the same kind of missed opportunity across several
+cases in the judge's `missed_opportunities`/evidence, or an analysis the traces show the analyst
+attempting badly. Candidates the data often supports (let the evidence choose, do not add them all):
+period-over-period change and its decomposition, distribution and outliers for average metrics,
+concentration (customers or items behind a group), drill-down into the leading group, cohort or
+repeat behavior over time, context analysis when the data cannot answer the question.
+Each new card needs:
+- a precise `when` line (the analyst decides from it alone whether to read the card);
+- a short, correct, schema-agnostic pandas template using profile roles as placeholders, plus the
+  finding sentence it should produce;
+- routing: the workflow or another card must tell the analyst when to read it, and the traces must
+  show it read AND applied.
+Weigh each addition against the step budget: a card read costs prompt tokens, and one more extra
+table costs nothing in steps if it is built in the same cell. Record each new card in the ledger
+with the evidence that motivated it.
+
 ## Objective
 Maximize analytical depth of the analyst's reports, under constraints:
 1. Correctness (hard): the evaluated pass count must not fall below the baseline's.

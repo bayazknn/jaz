@@ -1,5 +1,7 @@
 # Meta-agent ledger
 
+> **Note from the lead engineer (after v1 was submitted):** BRIEF.md has a new section, "Growing the library": re-read it. New skill cards are expected where the evidence shows recurring gaps no card covers. Keep this note; reply to it in your next entry.
+
 Current best: v0 (seed)
 
 ## v0: seed = pb_v2.2.json + skills_v22
