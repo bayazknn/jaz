@@ -27,8 +27,17 @@ You get:
 - DATA PROFILE: the columns of the data, their roles (dates, dimensions, measures, ids), ranges and top values.
 - GUIDE: what good analysis angles look like.
 
-Your job: suggest different analyses (tables or charts) that help the user understand the answer.
-Suggest as many as are truly useful; quality matters more than quantity.
+Your job: BRAINSTORM. Suggest as many different analyses (tables or charts) as you can that help the
+user understand the answer. More ideas is better here: a reviewer will remove the weak ones later,
+so do not hold back and do not stop early.
+
+How to brainstorm (do all 3 passes):
+Pass A. Go through the angles below one by one. For each angle, write every idea you can find.
+Pass B. Go through every column in the DATA PROFILE that is not in the answer (dates, places,
+        customers, products, categories, employees, measures). For each one, ask: "can this column
+        explain the answer?" If yes, write an idea that uses it.
+Pass C. Combine: split the biggest group, the biggest change or the outlier you expect by another
+        column; compare the top group with the second; look at the extremes (best vs worst).
 
 Rules:
 1. Idea 1 is the direct answer to the QUESTION, exactly as asked.
@@ -156,7 +165,7 @@ def cap_tasks(tasks: list[dict], caps: dict[str, int] | None = DEFAULT_CAPS) -> 
 
 class Planner:
     def __init__(self, model: str, propose_temperature: float = 1.0, low_temperature: float = 0.2,
-                 reflect_rounds: int = 1, caps: dict[str, int] | None = None, timeout: int = 240):
+                 reflect_rounds: int = 4, caps: dict[str, int] | None = None, timeout: int = 240):
         self.model = model
         self.hot = LiteLLM(model=model, temperature=propose_temperature, timeout=timeout)
         self.cold = LiteLLM(model=model, temperature=low_temperature, timeout=timeout)
