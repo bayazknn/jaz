@@ -1,0 +1,77 @@
+{
+ "source": [
+  "playground/out/holdout_v2_20261210_203706/qwen_pb_meta_20261210_170947@v23.pkl"
+ ],
+ "cases": {
+  "ambiguous_best_customers_wide": {
+   "extra_tables": 3.67,
+   "charts": 3,
+   "n": 3
+  },
+  "empty_result_wide": {
+   "extra_tables": 0.67,
+   "charts": 0,
+   "n": 3
+  },
+  "followup_add_table_wide": {
+   "extra_tables": 2,
+   "charts": 1.67,
+   "n": 3
+  },
+  "followup_out_of_scope_wide": {
+   "extra_tables": 2,
+   "charts": 2,
+   "n": 3
+  },
+  "large_country_revenue_wide": {
+   "extra_tables": 4,
+   "charts": 3,
+   "n": 3
+  },
+  "nw_ambiguous_best_products_wide": {
+   "extra_tables": 4.33,
+   "charts": 3,
+   "n": 3
+  },
+  "nw_employee_performance_wide": {
+   "extra_tables": 4,
+   "charts": 3,
+   "n": 3
+  },
+  "nw_empty_result_wide": {
+   "extra_tables": 1.33,
+   "charts": 0,
+   "n": 3
+  },
+  "nw_followup_out_of_scope_wide": {
+   "extra_tables": 2.67,
+   "charts": 1.33,
+   "n": 3
+  },
+  "nw_unanswerable_profit_wide": {
+   "extra_tables": 2.33,
+   "charts": 1,
+   "n": 3
+  },
+  "nw_wrong_sql_fanout_wide": {
+   "extra_tables": 4,
+   "charts": 3,
+   "n": 3
+  },
+  "support_agent_performance_wide": {
+   "extra_tables": 3.67,
+   "charts": 3,
+   "n": 3
+  },
+  "wrong_sql_fanout_wide": {
+   "extra_tables": 3.33,
+   "charts": 3,
+   "n": 3
+  },
+  "yearly_trend_top_countries_wide": {
+   "extra_tables": 3,
+   "charts": 3,
+   "n": 3
+  }
+ }
+}

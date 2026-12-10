@@ -134,19 +134,21 @@ def _json(text: str):
     return json.loads(body[start:end + 1])
 
 
-# Output caps applied in code (not in the prompts), set to the anchored default harness's average output:
-# default (Qwen + pb_default, variant v23) on holdout x3 makes 2.93 extra tables and 2.14 charts per report
-# (out/holdout_v2_20261210_203706/qwen_pb_meta_20261210_170947@v23). The answer table is always kept.
-DEFAULT_CAPS = {"answer_table": 1, "extra_table": 3, "chart": 2}
+# Optional output caps (OFF by default: the user wants to try the planner uncapped first). If needed later,
+# the anchored default harness averages 2.93 extra tables and 2.14 charts per report on holdout x3
+# (out/holdout_v2_20261210_203706/qwen_pb_meta_20261210_170947@v23): e.g. {"answer_table": 1, "extra_table": 3, "chart": 2}.
+DEFAULT_CAPS: dict[str, int] | None = None
 
 
-def cap_tasks(tasks: list[dict], caps: dict[str, int] = DEFAULT_CAPS) -> list[dict]:
-    """Keep tasks in plan order (best first) until each output type reaches its cap."""
+def cap_tasks(tasks: list[dict], caps: dict[str, int] | None = DEFAULT_CAPS) -> list[dict]:
+    """Keep tasks in plan order (best first) until each output type reaches its cap; no caps = keep all."""
+    if not caps:
+        return list(tasks)
     seen: dict[str, int] = {}
     kept = []
     for t in tasks:
         kind = str(t.get("output", "extra_table"))
-        if seen.get(kind, 0) < caps.get(kind, caps["extra_table"]):
+        if seen.get(kind, 0) < caps.get(kind, caps.get("extra_table", 10**6)):
             seen[kind] = seen.get(kind, 0) + 1
             kept.append(t)
     return kept
@@ -159,7 +161,7 @@ class Planner:
         self.hot = LiteLLM(model=model, temperature=propose_temperature, timeout=timeout)
         self.cold = LiteLLM(model=model, temperature=low_temperature, timeout=timeout)
         self.reflect_rounds = reflect_rounds
-        self.caps = caps or DEFAULT_CAPS
+        self.caps = caps
         self.log: list[dict] = []
 
     def _call(self, llm: LiteLLM, system: str, user: str, stage: str):
