@@ -286,3 +286,19 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 - Each run kept 11.2 ideas after review and made 4.1 tasks (max 7). Review rounds used: 2 in 21 runs, 3 in 14, 4 in 6; the early stop ends the loop once a round drops and adds nothing. The planner alone takes 514 s per run.
 - **Correction (same day): it was not fan-out.** `yearly_trend_top_countries_wide` has one row per invoice, so nothing was double counted. The `top5` check needs each country's total revenue (the ranking measure) in some table. All 3 planner answer tables showed only the per-year columns and a grew flag; the default kept a total column. Fix: the plan's task 1 must show the measure used to rank, filter or sort. Lesson: read the check before diagnosing a failure.
 - Files: `out/holdout_v2_20261210_222332/`, `out/review_holdout_default_vs_planner_v3.html`.
+
+## Insight: judge score, insight card, fixed planner (2026-12-10/11, `analyze/judge.py`, `pb_insight.json`, `analyze/planner.py`)
+- **Judge changed again:** a new `insight` score (1-5): what the user learns that the answer table does not show; 4 = a table tests competing explanations and says which wins. Tag `cli:sonnet+ins+volref`. All rows below were judged with it: the default and the old v3 were re-judged into `out/rejudge_ins/`.
+- Holdout x3, Qwen:
+
+| config | pass | dq | depth | find | insight | steps | s/run |
+|---|---|---|---|---|---|---|---|
+| default (meta v1, v23) | 42/42 | 3.64 | 3.52 | 3.76 | 3.52 | 2.29 | 292 |
+| **default + insight card** (pb_insight) | **42/42** | 3.77 | 3.69 | 3.86 | **3.76** | 2.31 | 253 |
+| planner v3 fixed (v24) | 40/42 | **3.85** | 3.64 | **4.05** | 3.64 | 3.31 | 663 |
+| planner v3 old (re-judged) | 38/42 | 3.58 | 3.48 | 3.69 | 3.40 | 3.17 | 700 |
+
+- **The insight card is the first prompt change with a significant quality gain at zero cost:** insight +0.24 [+0.02, +0.45]*, dq +0.13 [-0.06, +0.35], depth +0.17 [-0.02, +0.36], steps +0.02, time -39 s (noise), 42/42. 82% of its extra-table titles state a conclusion (default 37%), and 33% compare explanations ("X wins on volume, not price") against 22%. The card is generic, with no dataset words: a "why/which" question per table, competing explanations side by side, what the total hides, and the conclusion as the title.
+- Planner v3 fixed: dq +0.20 [-0.01, +0.43], findings +0.29 [+0.00, +0.62], insight +0.12 (noise), steps +1.02*, **+371 s/run***, 40/42. Failures: 1 top5 (one rep still drops the total) and 1 fake profit (the answerability lock missed it). The best findings, but at more than 2x the latency.
+- **The judge disagrees with the user on old v3:** the user preferred its tables, but it scores insight 3.40, below the default (3.52). The fixed v3 scores 3.64 and the insight card 3.76. Treat insight scores as a guide, and keep reading the HTML.
+- Files: `out/holdout_v2_20261210_231751/`, `out/rejudge_ins/`, `out/review_holdout_3way_insight.html`.
