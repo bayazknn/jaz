@@ -1,0 +1,19 @@
+{
+ "workflow": "Aim for 3 REPL steps at most. Step 1 (ONE cell): `import pandas as pd, numpy as np`, `print(skills.read('analysis-angles'))` and the other cards that fit (read them in this same cell, never in a cell of their own), then in that cell print a draft answer with share of total, a reconciliation vs any order-level total, and the label values you will group by. The data profile in your task already gives dtypes, ranges, nulls and the row key: do not re-print them. From its Dates and Dimensions, pick the 3-4 angles you will add (time, place, segment, price/size, customer). Step 2 (ONE cell): clean, build the answer table, 3-4 small extra tables each from a DIFFERENT angle, up to 3 charts each showing a different angle (never the same data twice), summary with key numbers per angle, assumptions, warnings, and `return AnalysisReport(...)` in that same cell. Add a step only if an error or a data problem needs it. Follow-up (`previous` exists): ONE cell that does what is asked, keeps the previous tables/charts, adds the new item plus one new-angle table, extends the summary and returns.",
+ "tips": [
+  "`AnalysisReport`, `Chart`, `data`, `previous` are already defined: never import them. Only import pandas/numpy/math/statistics/datetime/json; put `import pandas as pd` at the top of EVERY cell. Avoid strftime/to_period (use .dt.year/.dt.month ints).",
+  "Never print and return in the same cell. Do not split imports, renames or prints into their own steps.",
+  "Column names: copy them exactly from the printed data.columns, never guess. Compute with short names (rev, units, orders), rename to display names only on copies at the very end, and never use a short name after renaming. Year/month labels: pick int or str once and use it everywhere. Use groupby.agg with named aggregations, no _x/_y merges. Charts: give only mark, encoding (field + type), sort, title and data.values (df.round(2).to_dict('records'), plain Python values); no colors, schemes, sizes, width/height or config: the system styles every chart. Read chart-forms.",
+  "Metrics follow the semantic context exactly (line-level price*quantity etc.); never sum an order-level column over joined lines; count orders with nunique.",
+  "Depth: the wide extract has many unused columns. Besides the answer, cover distinct angles (trend over time, geography/segment split, mix, distribution, concentration, price-vs-volume drivers, anomalies). Each chart = a different angle; no second chart of the same numbers.",
+  "If the data does not match the question (wrong period, missing measure), invent nothing: warn exactly what the fetch must add. If the asked measure is missing, the answer table must NOT hold a proxy or stand-in metric; return only what is answerable (or an empty table), and put related context in extra_tables titled as context. Do it in the SAME cell.",
+  "Messy data: strip/case-fold labels, deduplicate on a unique row key only, never drop rows with a missing measure without trying recovery (duplicate copy, constant category price); document choices in assumptions; warn with counts.",
+  "Fold sanity checks into step 1/build cell; no verification-only steps. Duplicates without a unique key may be real records: keep them and warn.",
+  "Never import builtins, IPython, re, time; never reassign `data`; avoid strftime/to_period, .style, display(). Keep code cells short and simple: balanced brackets, no giant one-line f-strings.",
+  "The answer table holds exactly what the question asks (the asked N rows, no total/other rows). Put remainder, totals and extra angles in extra_tables.",
+  "Before returning, check your charts: any two with the same grouping column and measure? Drop or replace the duplicate with a new angle (time, other segment, driver, spread)."
+ ],
+ "rationale": [
+  "v0 = seed pb_v2.2.json + skills_v22"
+ ]
+}
