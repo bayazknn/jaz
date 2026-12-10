@@ -30,7 +30,7 @@ Verified facts and results live in `LEARNINGS.md`.
 5e. ✅ Meta-loop v2 (both DBs, wide, depth objective): holdout depth +0.24 [CI +0.05,+0.45], redundant charts −0.36, steps flat, $0.72 meta. Next: follow-up keep-previous tip; round 2 seeded from v2 to grow the library.
 ## TODO (2026-12-10, user-set direction; baseline = Qwen 3.8 Flash + pb_default + variant v23)
 6a. 📋 Find relevant skill libraries on the web (data-analysis / EDA / business-analytics skill collections, analyst playbooks) and adapt the useful cards to our format (schema-agnostic, profile-role placeholders, `when` line, append-only library). Measure on holdout x3 with the CLI judge.
-6b. 📋 New harness: idea → plan → execute.
+6b. 🔬 New harness: idea → plan → execute. v1 (v24): dq +0.12 (noise), 39/42 (the planner plans a proxy for an unanswerable measure), +1.74 steps, +182 s. Next: required answerable/missing field, max 4 tasks, 1 reflect round.
    - 6b-1 an LLM call that proposes analysis ideas (tables/charts beyond the answer) from the question, the data profile and the skills, with a self-reflection loop (critique: relevant? explains the answer? redundant? feasible with these columns?)
    - 6b-2 an LLM call that consolidates and refines the ideas into a short, ordered task list for the JAZ agent (each task: output table/chart, columns, method, finding to state)
    - 6b-3 the JAZ agent works through the tasks in a loop (one task or a few per step; returns the AnalysisReport)

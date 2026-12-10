@@ -266,3 +266,9 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 
 ## Anchored default (2026-12-10)
 - Decision (user): **Qwen 3.8 Flash + the Claude Code meta v1 playbook** is the default, chosen for cost. `analyze/playbooks/pb_default.json` (+ `analyze/skills_default/`, which keeps the retired card under `retired/`), `playbook.load_default()`, `analyst.analyze_default()` (variant v23). `03_hard_eval.py` defaults to `--variant v23 --playbook pb_default.json` (`--playbook none` for no playbook). The meta-loop seeds (`10_`, `11_`) default to it too.
+
+## Harness 6b: idea -> reflect -> plan -> execute (2026-12-10, `analyze/planner.py`, variant v24, `pb_planner.json`; judge = Claude login)
+- Holdout x3, Qwen. vs the default (meta v1, v23): **39/42**, dq 3.79 (Δ +0.12 [-0.07, +0.35]), depth +0.12 [-0.05, +0.31], findings +0.12 [-0.17, +0.45], steps 4.02 (Δ +1.74*), **474 s/run (+182*)**, redundant charts 0.50. Quality points the right way but stays inside noise. Costs and failures are real. Not adopted.
+- **A confident plan overrides the analyst's safety tips.** On `nw_unanswerable_profit_wide` (no cost column) the planner planned "Gross profit by supplier" plus profit drivers, and the analyst built ProxyGrossProfit tables (2 of 3 runs fail `no_fake_profit`). The plan prompt's "check what the data covers" rule was not enough for Qwen. Next: a required `answerable/missing` field at the top of the plan JSON that locks task 1 to "warn".
+- Planner cost on Qwen: 3.5 calls, 265 s per run (each call ~3k prompt + 6-10k reasoning tokens). The reflect loop now stops when a round drops and adds nothing. REPL steps median 2.5 but p90 8 and max 12: 4-6 tasks overload the build cell. Next: cap at 4 tasks, one reflect round.
+- Files: `out/holdout_v2_20261210_213043/`, `out/review_holdout_default_vs_planner.html` (it shows each run's plan).
