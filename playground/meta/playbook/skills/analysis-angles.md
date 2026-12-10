@@ -1,11 +1,29 @@
 ---
 when: planning extra analytics and charts for any question (read this first)
 ---
-Goal: depth through DIFFERENT angles, not the same numbers re-drawn. Scan the columns and pick 3-4 angles the data supports beyond the answer itself:
-1 Trend: metric by month/quarter/year for the top groups, with growth % vs the previous period; compare periods if several exist.
-2 Segment/geography: split the metric by a place, customer or category column not used in the answer; show top segments and share.
-3 Mix/concentration: share and cumulative share, top-N vs rest; units share vs revenue share.
-4 Drivers: decompose metric = volume x price (units, average price, orders, value per order) to explain WHY groups differ.
-5 Distribution/anomalies: median, quartiles, outliers, spread per group; groups far from the average; months that spike or dip.
-6 Entity drilldown: top items (products, tracks, customers) inside the leading group.
-Pick the angles most relevant to the question, state each in the summary with a key number, put each in a small extra table (<=15 rows), and chart the 2 best.
+Depth = angles that EXPLAIN the answer, not re-cuts of it. Names: G = answer group column, M = metric on line rows, ORDER = order id, SEG = a place/customer/category column not in the answer, yr/mon = int columns from the main date.
+Pick 3 angles by what the profile shows:
+1 Drivers (always): metric = orders x value per order (or units x avg price) per group; say which factor separates #1 from #2.
+2 Change: date spans 2+ years -> per group first vs last year and share of the total change; one year -> by month for the top 3.
+3 Contrast: M of the top 3 groups split by SEG, % within each group (groups as columns). A SEG table of the overall total explains nothing about G: never.
+4 Concentration: top-N share; top items or customers inside the leading group.
+5 Distribution (average or duration metric): count, mean, median, max per group; mean without the largest value.
+6 Drill-down: take the biggest move you found (group with the largest change, peak vs low month, an outlier) and split it by SEG or by orders x value per order: say what caused it.
+Code (adapt names, same cell):
+drv = df.groupby(G).agg(m=(M,'sum'), orders=(ORDER,'nunique')).sort_values('m', ascending=False)
+drv['per_order'] = drv['m'] / drv['orders']
+a, b = drv.iloc[0], drv.iloc[1]
+why = 'more orders' if abs(np.log(a['orders']/b['orders'])) >= abs(np.log(a['per_order']/b['per_order'])) else 'higher value per order'
+top = drv.index[:3].tolist()
+x = df[df[G].isin(top)]
+ct = x.pivot_table(index=SEG, columns=G, values=M, aggfunc='sum', fill_value=0)
+ct = (ct / ct.sum() * 100).round(1)
+ct = ct.loc[x.groupby(SEG)[M].sum().nlargest(8).index]
+p = df.groupby([G, 'yr'])[M].sum().unstack(fill_value=0)
+y0, y1 = p.columns.min(), p.columns.max()
+chg = (p[y1] - p[y0]).sort_values()
+mover = chg.abs().idxmax()
+mv = df[df[G] == mover].groupby([SEG, 'yr'])[M].sum().unstack(fill_value=0).reindex(columns=[y0, y1], fill_value=0)
+mv['change'] = mv[y1] - mv[y0]
+One year instead: mo = df.groupby('mon').agg(m=(M,'sum'), orders=(ORDER,'nunique')); mo['per_order'] = mo['m']/mo['orders']; compare mo['m'].idxmax() with mo['m'].idxmin() on orders vs per_order.
+Summary: one finding per angle, each with a number AND a comparison or cause ("A leads on 2.1x the orders at the same price per unit"; "B fell 26%, 70% of it from fewer orders in region R"). Never "the chart shows". Extra tables <= 15 rows; chart the 2 angles that explain most.
