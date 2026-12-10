@@ -110,7 +110,9 @@ def seed_workspace(seed: Path, seed_skills: Path) -> None:
 
 def outside_meta_changes(since: str) -> list[str]:
     committed = git("diff", "--name-only", since, "HEAD").splitlines()
-    dirty = [line[3:] for line in git("status", "--porcelain").splitlines()]
+    # porcelain lines are "XY path"; do not strip() the output first or the first path loses a character
+    raw = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    dirty = [line[3:].split(" -> ")[-1] for line in raw.splitlines() if len(line) > 3]
     return sorted({p for p in committed + dirty if p and not p.startswith("playground/meta/")})
 
 
@@ -243,47 +245,59 @@ def main():
         f"Budget: {a.run_budget - st['runs_used']} analyst runs (a full evaluation = 28). Start by studying the "
         "background and the baseline, then commit your v1 and ask for its evaluation.")
 
-    while st["turns"] < a.max_turns:
-        st["pending"] = prompt
-        save()
-        start = head()
-        res = claude(prompt, st["session"], a.model, a.turn_budget, log)
-        st["turns"] += 1
-        st["session"] = res.get("session_id") or st["session"]
-        st["cost"] += res.get("total_cost_usd") or 0
-        if st["session"]:
-            (META / "SESSION").write_text(st["session"] + "\n")
-        save()
-        so = res.get("structured_output")
-        if res.get("is_error") or not so:
-            prompt = ("Your last turn ended without a valid structured reply "
-                      f"({str(res.get('result'))[:300]!r}). Finish the step you were on, then reply with the structured output.")
-            continue
-        outside = outside_meta_changes(start)
-        if outside:
-            prompt = (f"You changed files outside playground/meta/: {outside}. That is out of scope: revert those "
-                      "changes (git show / Edit), commit only playground/meta, then reply again.")
-            continue
-        pb, problems = check_version(set(st["prev_active"]))
-        if problems:
-            prompt = "The driver rejected this version:\n- " + "\n- ".join(problems) + "\nFix it, commit, and reply again."
-            continue
-        if so["action"] == "done":
-            print(f"[driver] session says done at {so['version']}", flush=True)
-            break
-        case_ids = [c for c in (so.get("case_ids") or []) if c] or list(v3.TRAIN)
-        bad = [c for c in case_ids if c not in v3.TRAIN]
-        repeat = max(1, min(int(so.get("repeat") or 2), 3))
+    while st["turns"] < a.max_turns or st.get("to_measure"):
+        if st.get("to_measure"):  # resumed between the session's evaluate reply and the measurement
+            so = st["to_measure"]
+            case_ids, repeat = so["_case_ids"], so["_repeat"]
+            pb, problems = check_version(set(st["prev_active"]))
+            if problems:
+                raise SystemExit(f"cannot resume the pending measurement: {problems}")
+            print(f"[driver] resuming pending measurement of {so['version']}", flush=True)
+        else:
+            st["pending"] = prompt
+            save()
+            start = head()
+            res = claude(prompt, st["session"], a.model, a.turn_budget, log)
+            st["turns"] += 1
+            st["session"] = res.get("session_id") or st["session"]
+            st["cost"] += res.get("total_cost_usd") or 0
+            if st["session"]:
+                (META / "SESSION").write_text(st["session"] + "\n")
+            save()
+            so = res.get("structured_output")
+            if res.get("is_error") or not so:
+                prompt = ("Your last turn ended without a valid structured reply "
+                          f"({str(res.get('result'))[:300]!r}). Finish the step you were on, then reply with the structured output.")
+                continue
+            outside = outside_meta_changes(start)
+            if outside:
+                prompt = (f"You changed files outside playground/meta/: {outside}. That is out of scope: revert those "
+                          "changes (git show / Edit), commit only playground/meta, then reply again.")
+                continue
+            pb, problems = check_version(set(st["prev_active"]))
+            if problems:
+                prompt = "The driver rejected this version:\n- " + "\n- ".join(problems) + "\nFix it, commit, and reply again."
+                continue
+            if so["action"] == "done":
+                print(f"[driver] session says done at {so['version']}", flush=True)
+                break
+            case_ids = [c for c in (so.get("case_ids") or []) if c] or list(v3.TRAIN)
+            bad = [c for c in case_ids if c not in v3.TRAIN]
+            repeat = max(1, min(int(so.get("repeat") or 2), 3))
+            need = len(case_ids) * repeat
+            if bad or st["runs_used"] + need > a.run_budget:
+                prompt = (f"Cannot evaluate: unknown case ids {bad}" if bad else
+                          f"Cannot evaluate: needs {need} runs, {a.run_budget - st['runs_used']} left. Evaluate fewer cases, "
+                          "or restore and commit your best measured version and reply done.")
+                continue
+            st["to_measure"] = {**so, "_case_ids": case_ids, "_repeat": repeat}
+            st["pending"] = None
+            save()
         need = len(case_ids) * repeat
-        if bad or st["runs_used"] + need > a.run_budget:
-            prompt = (f"Cannot evaluate: unknown case ids {bad}" if bad else
-                      f"Cannot evaluate: needs {need} runs, {a.run_budget - st['runs_used']} left. Evaluate fewer cases, "
-                      "or restore and commit your best measured version and reply done.")
-            continue
-        st["evals"] += 1
-        n = st["evals"]
+        n = st["evals"] + 1
         print(f"[driver] eval{n}: {so['version']} on {len(case_ids)}x{repeat} ...", flush=True)
         summ = measure(pb, case_ids, repeat, n, out)
+        st["evals"] = n
         st["runs_used"] += need
         st["prev_active"] = sorted(pb.skills)
         label = so["version"] + ("" if len(case_ids) == len(v3.TRAIN) and repeat == 2 else f" (subset {len(case_ids)}x{repeat})")
@@ -295,6 +309,7 @@ def main():
                   f"{table(st['history'])}\n\nFailed checks: {summ['failed_checks'] or 'none'}. Skill reads: {summ['skill_reads']}.\n"
                   f"Budget left: {a.run_budget - st['runs_used']} runs, {a.max_turns - st['turns']} turns. "
                   "Record the result in the ledger, then continue per the protocol.")
+        st["to_measure"] = None
         st["pending"] = None
         save()
 
