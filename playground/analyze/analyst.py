@@ -196,6 +196,7 @@ class Opts:
     theme: bool = False  # strip agent styling from charts and apply the design theme (after return)
     task_v3: bool = False  # TASK_V3 (written for Qwen flash) instead of TASK
     cleaning_guard: bool = False  # profile saw duplicate copies -> the report must mention them
+    planner: bool = False  # 6b: idea -> reflect -> plan LLM calls before the agent; it works through `tasks`
 
 
 VARIANTS = {
@@ -209,6 +210,8 @@ VARIANTS = {
                 profile=True, chart_lint=True, theme=True),
     "v23": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True,
                 profile=True, chart_lint=True, theme=True, task_v3=True, cleaning_guard=True),
+    "v24": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True,
+                profile=True, chart_lint=True, theme=True, task_v3=True, cleaning_guard=True, planner=True),
     "r2": Opts(strip_tool_tags=True, reject_return_after_print=False, extra_stdlib=True, parse_dates=True, tips=True),
 }
 
@@ -319,6 +322,17 @@ def analyze(
         from dataprofile import profile as _profile
         profile_txt = ("\n\nData profile of `data` (computed by the system; trust it, no need to re-inspect "
                        "dtypes/nulls/ranges; column names are exact):\n" + _profile(data))
+    plan = None
+    tasks_txt = ""
+    if opts.planner:
+        from jaz import get_config
+        from dataprofile import profile as _profile
+        from planner import Planner, render_tasks
+        guide = "\n\n".join(c for c in ((skills.card("analysis-angles"), skills.card("chart-forms")) if skills is not None else ()) if c)
+        plan = Planner(get_config().llm.model_info.name).plan(question, sql, _profile(data), guide, previous)
+        inputs["tasks"] = plan["tasks"]
+        tasks_txt = ("\n\nTasks (a plan made for you before you started; also in the variable `tasks`). "
+                     "Work through them in order:\n" + render_tasks(plan["tasks"]))
     with ConfigOverride(repl=sandbox(opts)):
         report = invoke(
             ReturnType(AnalysisReport),
@@ -328,10 +342,13 @@ def analyze(
             + profile_txt
             + (TIPS if opts.tips else "")
             + (f"\n\nGuidance learned from past runs (follow it):\n{guidance.strip()}" if guidance.strip() else "")
+            + tasks_txt
             + (FOLLOW_UP if previous is not None else "")
             + (FOLLOW_UP_KEEP if previous is not None and opts.keep_previous else ""),
             **inputs,
         )
+    if plan is not None:
+        report.plan = plan  # dynamic attribute: kept in pickles, shown in the review HTML
     if opts.theme:
         from theme import apply_theme
         report.charts = [Chart(title=c.title, vega_lite=apply_theme(c.vega_lite)) for c in report.charts]

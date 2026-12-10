@@ -54,6 +54,11 @@ def column(r: dict | None, j: dict | None) -> str:
                    f"<br><b>perspectives ({len(j['perspectives'])}):</b> {escape('; '.join(j['perspectives']))}"
                    f"<br><b>missed:</b> {escape('; '.join(j['missed_opportunities']))}"
                    + (f"<br><b>judge evidence:</b> {escape(' / '.join(j['evidence']))}" if j.get('evidence') else "") + "</div>")
+    plan = getattr(r.get("report"), "plan", None)
+    if plan:
+        out.append(f"<details><summary>planner: {len(plan['tasks'])} tasks, {len(plan['calls'])} calls, {plan['secs']} s</summary><ol>"
+                   + "".join(f"<li>[{escape(str(t.get('output')))}] {escape(str(t.get('title')))}<br><small>{escape(str(t.get('finding')))}</small></li>" for t in plan["tasks"])
+                   + "</ol></details>")
     fails = [c for c in r["checks"] if not c["ok"]]
     if fails:
         out.append("<ul class=err>" + "".join(f"<li>✗ {escape(c['name'])}: {escape(c['detail'])}</li>" for c in fails) + "</ul>")

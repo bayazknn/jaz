@@ -94,6 +94,11 @@ class _SkillLibraryBase:
         when, body = self._cards[name]
         return f"# {name}\nWhen: {when}\n\n{body}"
 
+    def card(self, name: str) -> str | None:
+        """The card body without logging a read (for the system's own planner, not the agent)."""
+        c = self._cards.get(name)
+        return None if c is None else c[1]
+
     def names(self) -> list[str]:
         """The available skill names."""
         return sorted(self._cards)

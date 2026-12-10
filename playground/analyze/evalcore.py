@@ -111,5 +111,7 @@ def run_case(case_id: str, model: str, rep: int, run_dir: str, variant: str = "b
         "prompt_tokens": meter.prompt_tokens, "completion_tokens": meter.completion_tokens,
         "cost": round(meter.cost, 5), "seconds": round(time.time() - t0, 1),
         "skills_read": list(lib.reads) if lib else [],
+        "plan_secs": (getattr(report, "plan", None) or {}).get("secs"),
+        "plan_calls": len((getattr(report, "plan", None) or {}).get("calls", [])),
         "traj_dir": str(traj_dir), "report": report,
     }
