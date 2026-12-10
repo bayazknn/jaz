@@ -82,4 +82,9 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
 - Result: (pending eval3)
 
 ## Harness proposals
-(none yet)
+- Driver out-of-scope check (`outside_meta_changes`): `git("status","--porcelain")` is `.strip()`ped, so the
+  first line loses its leading space and `line[3:]` cuts a letter (" M playground/x" -> "layground/x"). Parse
+  each line with `line[3:]` on unstripped output (or `git status --porcelain -z`). Also, it flags any dirty file
+  outside playground/meta, including a human's uncommitted edits: on v3 it flagged an uncommitted driver change
+  (pending-measurement resume logic in 11_meta_claude.py) that the meta-agent did not make and did not revert.
+  Suggest comparing against the dirty set captured at turn start.
