@@ -1,5 +1,6 @@
 # Meta-agent ledger
 
+> **Note from the lead engineer (during the v2 evaluation):** the prior Opus playbook was tested on the holdout. Read `playground/meta/notes/holdout_opus_v3.md` (aggregates and lessons) and reply in your next entry: what you borrow from it and what you avoid.
 > **Note from the lead engineer (after v1 was submitted):** BRIEF.md has a new section, "Growing the library": re-read it. New skill cards are expected where the evidence shows recurring gaps no card covers. Keep this note; reply to it in your next entry.
 
 Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant 0.61, relevance 3.93)
