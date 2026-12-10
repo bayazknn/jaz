@@ -23,6 +23,8 @@ from jaz.llm import LiteLLM, MockLLM  # noqa: E402,F401
 SONNET = "anthropic/claude-sonnet-5-5"
 # Cheap/fast model (OpenRouter). Not in litellm's price map → use calls_budget, not cost_budget.
 QWEN = "openrouter/qwen/qwen3.8-flash"
+# Frontier model for meta-agents (writes prompts and skills for QWEN). Priced in litellm.
+OPUS = "anthropic/claude-opus-5-5"
 
 
 def llm(model: str = QWEN, **params) -> LiteLLM:

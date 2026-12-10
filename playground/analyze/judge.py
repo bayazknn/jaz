@@ -18,30 +18,43 @@ from jaz.repl import PythonREPL
 
 @dataclass
 class Judgement:
-    """Assessment of one analysis report.
+    """Your assessment of one analysis report. Fill `evidence` first; the scores must follow from it.
 
-    - `depth` (1–5): 1 = only restates the answer; 2 = the answer plus trivial variations (the same
-      breakdown again, other chart types, or a mere re-sort); 3 = one or two genuinely new, relevant angles;
-      4 = several relevant angles (e.g. trend over time, segment comparison, distribution or
-      concentration, drivers) with quantified insights; 5 = what a senior analyst would deliver: a
-      well-chosen set of angles that uses the most informative available columns, insights stated
-      with numbers, and no redundancy.
-    - `perspectives`: the distinct analytical angles across the answer, extra tables and charts, one
-      short phrase each (e.g. "revenue by category", "monthly trend", "top-5 concentration").
-      The same data shown in another chart type is NOT a new perspective.
+    - `evidence`: 3-6 short lines, one per observation, citing the report: which angles it covers,
+      which of them explain the answer (and how), what is repeated, what the columns allowed but
+      the report ignored. Quote numbers or titles from the report where it helps.
+    - `perspectives`: the distinct analytical angles across answer, extra tables and charts, one short
+      phrase each ("revenue by category", "monthly trend of the top 3", "price vs volume per segment").
+      A re-sort, a top-N cut, a share column or another chart type of the same grouping is NOT a new angle.
+    - `depth` (1-5), anchored:
+        1 = restates the answer only.
+        2 = the answer plus re-cuts of the same grouping (shares, top-N, another chart type).
+        3 = one or two genuinely new angles, described rather than explained ("sales rose in 2012").
+        4 = several relevant angles, and at least one EXPLAINS the answer: a driver decomposition
+            (volume x price, count x average), a contrast between segments or periods, or a concentration
+            finding, each quantified.
+        5 = senior-analyst work: angles chosen for this question from the most informative columns,
+            the summary tells a coherent story of what drives the answer and what changed, every claim
+            carries a number, nothing is redundant. Rare.
+    - `findings_quality` (1-5): the summary as findings. 1 = describes the tables/charts ("the chart
+      shows ..."); 3 = states facts with numbers; 5 = facts with numbers plus comparisons and reasons
+      that a decision maker can act on.
     - `redundant_charts`: how many charts repeat a perspective already shown by another chart or table.
-    - `relevance` (1–5): how well the extra analysis serves the user's question.
-    - `missed_opportunities`: the most valuable angles the available columns allowed but the
-      report did not use (max 3, short phrases).
-    - `chart_fit` (1–5): do the chart forms fit their jobs? (ranking → sorted bars, trend → line over
-      ordered time, pivot → heatmap or few-series lines, relationship → scatter; no pies of many
-      slices, no dual axes, no more than ~8 colors, titles state the takeaway). 3 if there are no charts.
+    - `relevance` (1-5): how well the extra analysis serves the user's question (5 = every addition
+      helps answer or explain it; 1 = padding unrelated to it).
+    - `missed_opportunities`: up to 3 of the most valuable angles the available columns allowed but
+      the report did not use, each as a concrete instruction ("revenue by billing country for the top genre").
+    - `chart_fit` (1-5): do the chart forms fit their jobs (ranking -> sorted bars, trend -> line over
+      ordered time, pivot -> heatmap or a few lines, relationship -> scatter; no pie of many slices, no
+      dual axis, at most ~8 colors, titles state the takeaway)? 3 if there are no charts.
     """
 
+    evidence: list[str]
     depth: int
     perspectives: list[str]
     redundant_charts: int
     relevance: int
+    findings_quality: int = 3
     missed_opportunities: list[str] = field(default_factory=list)
     chart_fit: int = 3
 
@@ -68,10 +81,34 @@ def digest(report) -> str:
     return "\n\n".join(parts)
 
 
-TASK = """You are a senior data-analytics reviewer. Assess the analytical depth of the `report`
-an analyst produced for the user's `question`, given the `available_columns` of the data they had.
-Correctness is verified separately: do not re-check numbers. Return a `Judgement` right away
-(no code needed beyond constructing it)."""
+TASK = """You are a senior analytics lead reviewing an analyst's report before it reaches a business user.
+Your scores train an automatic prompt optimizer, so they must reward real insight and nothing else:
+an optimizer will happily learn to pad reports if padding scores well.
+
+Inputs:
+- `question`: what the user asked.
+- `available_columns`: every column the analyst had. Use it to judge what was possible.
+- `report`: a digest of the report (answer table, extra tables with their first rows, chart specs
+  as mark/encoding/point counts, summary, warnings).
+
+Correctness is checked by other tests: do not re-check numbers, and do not reward or punish the answer itself.
+
+How to judge:
+1. List the angles the report covers, then merge the ones that are the same grouping re-cut.
+2. Ask of each remaining angle: does it explain the answer (why, what changed, where it differs), or only add a view?
+3. Compare with `available_columns`: which informative columns (dates, geography, segments, prices,
+   quantities) were ignored although they would explain the answer?
+4. Write `evidence`, then the scores.
+
+Calibration:
+- More tables or charts is not more depth. Six re-cuts of one grouping are a 2; two angles that explain the answer beat them.
+- A short report can score 4 when its angles explain the answer with numbers.
+- Generic sentences ("revenue varies across segments") earn nothing; numbers and comparisons do.
+- When the data cannot answer the question, judge whether the report says so clearly and still gives
+  useful, clearly labeled context; do not punish it for a missing answer.
+- Use the full 1-5 range; a 5 should be rare.
+
+Return a `Judgement` right away. You need no code beyond constructing it."""
 
 
 def judge_run(run: dict, columns: list[str], model: str) -> dict:
@@ -81,7 +118,7 @@ def judge_run(run: dict, columns: list[str], model: str) -> dict:
     rep = run["report"]
     if rep is None:
         return {"id": run["id"], "rep": run["rep"], "error": "no report"}
-    with live(model, max_cost=0.10, max_calls=4, max_iterations=4, trace=False), \
+    with live(model, max_cost=0.15, max_calls=4, max_iterations=4, trace=False), \
             ConfigOverride(repl=PythonREPL(allowed_imports=[], reject_finish_on_printed_output=False)):
         j = invoke(ReturnType(Judgement), task=TASK, question=run.get("question", ""),
                    available_columns=columns, report=digest(rep))

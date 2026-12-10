@@ -1,6 +1,8 @@
 """Holdout test for meta-loop v2: playbooks on the wide cases the meta-agent never saw (Qwen + depth judge).
 
-Run from repo root:  .venv/bin/python playground/08_holdout_v2.py <playbook.json> [<playbook.json> ...] [--repeat 3]
+Run from repo root:  .venv/bin/python playground/08_holdout_v2.py <playbook.json[@variant]> [...] [--repeat 3]
+Each config also writes <stem>.pkl + .judge.json + a per-config HTML report (03's renderer), so
+09_compare_html.py can build side-by-side review pages.
 Writes out/holdout_v2_<stamp>/<playbook stem>.json and prints a comparison with a case-stratified bootstrap CI
 of the depth and steps difference against the first playbook.
 """
@@ -8,6 +10,7 @@ of the depth and steps difference against the first playbook.
 import argparse
 import importlib.util
 import json
+import pickle
 import random
 import statistics as st
 import sys
@@ -21,6 +24,10 @@ sys.modules["improve_v2"] = imp
 spec.loader.exec_module(imp)
 
 from playbook import Playbook  # noqa: E402
+
+_spec3 = importlib.util.spec_from_file_location("hard_eval", HERE / "03_hard_eval.py")
+hard = importlib.util.module_from_spec(_spec3)
+_spec3.loader.exec_module(hard)
 
 
 def boot_diff(a: dict, b: dict, key: str, n: int = 4000) -> tuple[float, float, float]:
@@ -47,22 +54,30 @@ def main():
     out.mkdir(parents=True)
     per = {}
     for p in a.playbooks:
-        pb = Playbook.load(Path(p))
-        runs = imp.run_and_judge(pb.guidance(), pb.skill_dict(), imp.HOLDOUT, a.repeat, f"{out.name}/{Path(p).stem}")
+        path, _, variant = p.partition("@")
+        variant = variant or "both"
+        pb = Playbook.load(Path(path))
+        stem = f"{Path(path).stem}@{variant}"
+        runs = imp.run_and_judge(pb.guidance(), pb.skill_dict(), imp.HOLDOUT, a.repeat, f"{out.name}/{stem}", variant=variant)
         s = imp.summarize(runs)
-        (out / f"{Path(p).stem}.json").write_text(json.dumps({"summary": s, "runs": imp.strip_for_meta(runs)}, default=str))
+        (out / f"{stem}.json").write_text(json.dumps({"summary": s, "runs": imp.strip_for_meta(runs)}, default=str))
+        (out / f"{stem}.judge.json").write_text(json.dumps([{"id": r["id"], "rep": r["rep"], **r.get("judge", {})} for r in runs], indent=1))
+        (out / f"{stem}.pkl").write_bytes(pickle.dumps([{k: v for k, v in r.items() if k != "judge"} for r in runs]))
+        hard.render(runs, f"holdout {stem}", out / f"{stem}.html")
         cases = {}
         for r in runs:
             cases.setdefault(r["id"], []).append({"pass": r["passed"], "steps": r["steps"], "depth": r.get("judge", {}).get("depth", 1),
-                                                  "redund": r.get("judge", {}).get("redundant_charts", 0)})
+                                                  "redund": r.get("judge", {}).get("redundant_charts", 0),
+                                                  "find": r.get("judge", {}).get("findings_quality", 3)})
         per[p] = cases
-        print(f"{Path(p).stem:30} {s['passed']}/{s['runs']} steps {s['mean_steps']} depth {s['mean_depth']} persp {s['mean_perspectives']} "
-              f"redund {s['mean_redundant_charts']} relev {s['mean_relevance']} reads {s['skill_reads']}", flush=True)
+        print(f"{stem:30} {s['passed']}/{s['runs']} steps {s['mean_steps']} depth {s['mean_depth']} persp {s['mean_perspectives']} "
+              f"redund {s['mean_redundant_charts']} relev {s['mean_relevance']} findings {s['mean_findings_quality']} "
+              f"chart {s['mean_chart_fit']} reads {s['skill_reads']}", flush=True)
     base = a.playbooks[0]
     for p in a.playbooks[1:]:
-        for k in ("depth", "steps", "redund"):
+        for k in ("depth", "find", "steps", "redund"):
             d, lo, hi = boot_diff(per[base], per[p], k)
-            print(f"  {Path(p).stem} vs {Path(base).stem}: Δ{k} {d:+.2f}  95% CI [{lo:+.2f}, {hi:+.2f}]")
+            print(f"  {p} vs {base}: Δ{k} {d:+.2f}  95% CI [{lo:+.2f}, {hi:+.2f}]")
     print(f"results: {out}")
 
 

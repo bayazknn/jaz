@@ -72,12 +72,13 @@ def _trace(traj_dir: str) -> str:
     return f.read_text() if f.exists() else ""
 
 
-def run_and_judge(guidance: str, skills: dict | None, case_ids: list[str], repeat: int, run_dir: str, workers: int = 4) -> list[dict]:
+def run_and_judge(guidance: str, skills: dict | None, case_ids: list[str], repeat: int, run_dir: str, workers: int = 4,
+                  variant: str = "both", judge_model: str = SONNET) -> list[dict]:
     jobs = [(cid, rep) for rep in range(repeat) for cid in case_ids]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         runs = list(pool.map(run_case, [c for c, _ in jobs], [QWEN] * len(jobs), [r for _, r in jobs],
-                             [run_dir] * len(jobs), ["both"] * len(jobs), [guidance] * len(jobs), [skills] * len(jobs)))
-    judged = {(j["id"], j["rep"]): j for j in judge_many(runs, SONNET, workers=6)}
+                             [run_dir] * len(jobs), [variant] * len(jobs), [guidance] * len(jobs), [skills] * len(jobs)))
+    judged = {(j["id"], j["rep"]): j for j in judge_many(runs, judge_model, workers=6)}
     for r in runs:
         j = judged.get((r["id"], r["rep"]), {})
         r["judge"] = {k: v for k, v in j.items() if k not in ("id", "rep")}
@@ -97,6 +98,9 @@ def summarize(runs: list[dict]) -> dict:
         "mean_perspectives": round(statistics.mean(len(j["perspectives"]) for j in js), 2) if js else None,
         "mean_redundant_charts": round(statistics.mean(j["redundant_charts"] for j in js), 2) if js else None,
         "mean_relevance": round(statistics.mean(j["relevance"] for j in js), 2) if js else None,
+        "mean_findings_quality": round(statistics.mean(j.get("findings_quality", 3) for j in js), 2) if js else None,
+        "mean_chart_fit": round(statistics.mean(j.get("chart_fit", 3) for j in js), 2) if js else None,
+        "judge_errors": sum(1 for r in runs if "depth" not in r.get("judge", {})),
         "skill_reads": dict(Counter(n for r in runs for n in r.get("skills_read", []))),
         "per_case": per_case,
         "failed_checks": [(r["id"], r["rep"], [c["name"] for c in r["checks"] if not c["ok"]] or r["error"]) for r in runs if not r["passed"]],

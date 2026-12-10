@@ -82,6 +82,37 @@ Work in steps: inspect `data` (dtypes, shape, duplicates and grain) before aggre
 the answer, sanity-check it, then add extra analytics and charts a business analyst would find useful for
 this question. Return an `AnalysisReport`, with charts built from the provided `Chart` class."""
 
+# v3 base task, written for a small fast model (Qwen flash): short sentences, one idea per line,
+# explicit inputs, a ranked definition of "good", and one weak/strong contrast instead of abstract advice.
+# The playbook (workflow, tips, skills) adds the how; this text only says what and why.
+TASK_V3 = """You are the analysis step of a text-to-SQL analytics system. An earlier step turned the
+user's question into SQL (joins and filters, no aggregation) and ran it. Its rows are in `data`.
+You write pandas code in this Python REPL, one cell per step, and finish by returning an `AnalysisReport`.
+
+Inputs (already defined as variables):
+- `question`: what the user asked.
+- `sql`: the query that produced `data`. Its column aliases are the column names of `data`.
+- `semantic`: schema notes and the official metric definitions. Use these definitions exactly.
+- `data`: a pandas DataFrame of raw rows. It usually has many more columns than the question
+  needs: dates, places, customer and product attributes. They are there for you to use.
+- `Chart`, `AnalysisReport`: the classes you return. Do not import them.
+
+A good report, in order of importance:
+1. Correct: the official metric, the right grain and period, on cleaned data.
+2. Explained: it shows WHY the answer looks the way it does, using the extra columns:
+   what drives it (volume or price, few big items or many small ones), how it changes over time,
+   and where it differs by segment.
+3. Honest: every interpretation and cleaning choice is in `assumptions`; every data problem
+   (duplicates removed, rows dropped, the SQL not matching the question, a missing column)
+   is in `warnings`, with a count.
+
+Write the summary as findings, not descriptions. Each sentence states a fact with a number and,
+when the data shows it, a comparison or a reason.
+- Weak: "The chart shows revenue by region."
+- Strong: "North leads with 41% of revenue; it wins on order count (2.1x the median region), not on price."
+"""
+
+
 FOLLOW_UP = """
 
 This is a follow-up. `previous` is the `AnalysisReport` you returned for an earlier request on the
@@ -163,6 +194,8 @@ class Opts:
     profile: bool = False  # put a deterministic data profile (roles, ranges, row key) in the prompt
     chart_lint: bool = False  # reject chart-form mistakes (dual axis, pie > 6, > 8 colors, missing fields)
     theme: bool = False  # strip agent styling from charts and apply the design theme (after return)
+    task_v3: bool = False  # TASK_V3 (written for Qwen flash) instead of TASK
+    cleaning_guard: bool = False  # profile saw duplicate copies -> the report must mention them
 
 
 VARIANTS = {
@@ -174,6 +207,8 @@ VARIANTS = {
     "v21": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True),
     "v22": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True,
                 profile=True, chart_lint=True, theme=True),
+    "v23": Opts(strip_tool_tags=True, reject_return_after_print=False, keep_previous=True, normalize_columns=True,
+                profile=True, chart_lint=True, theme=True, task_v3=True, cleaning_guard=True),
     "r2": Opts(strip_tool_tags=True, reject_return_after_print=False, extra_stdlib=True, parse_dates=True, tips=True),
 }
 
@@ -257,6 +292,10 @@ def analyze(
     if previous is not None:
         inputs["previous"] = previous
     guard = keep_previous_guard(previous) if opts.keep_previous and previous is not None else None
+    dup_hint = False
+    if opts.cleaning_guard and previous is None:
+        from dataprofile import row_key_candidates
+        dup_hint = any("duplicate copies" in k for k in row_key_candidates(data))
 
     def validator(report: AnalysisReport) -> None:
         _validate(report)
@@ -268,6 +307,9 @@ def analyze(
             problems = [p for c in new for p in lint_chart(c.title, c.vega_lite)]
             if problems:
                 raise ValueError("fix these charts (form only; styling is applied by the system):\n- " + "\n- ".join(problems[:6]))
+        if dup_hint and not re.search(r"duplicat", " ".join(report.warnings + report.assumptions), re.I):
+            raise ValueError("the data profile found duplicate copies of rows: say in `warnings` how many duplicate "
+                             "rows you found and what you did with them (and in `assumptions` which key you used)")
     if skills is not None:  # a playbook.make_library(...) object, read on demand
         inputs["skills"] = skills
     hooks = [StripToolTags()] if opts.strip_tool_tags else []
@@ -281,7 +323,7 @@ def analyze(
             ReturnType(AnalysisReport),
             ValidateReturn(validator, max_failures=3),
             *hooks,
-            task=TASK
+            task=(TASK_V3 if opts.task_v3 else TASK)
             + profile_txt
             + (TIPS if opts.tips else "")
             + (f"\n\nGuidance learned from past runs (follow it):\n{guidance.strip()}" if guidance.strip() else "")

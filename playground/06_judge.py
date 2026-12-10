@@ -30,14 +30,14 @@ def judge_file(path: Path, workers: int = 6) -> list[dict]:
 
 
 def compare(paths: list[Path]) -> None:
-    print(f"{'runs':58} {'pass':>7} {'steps':>6} {'tok_in':>8} {'depth':>6} {'persp':>6} {'redund':>6} {'relev':>6} {'chart':>6}")
+    print(f"{'runs':58} {'pass':>7} {'steps':>6} {'tok_in':>8} {'depth':>6} {'persp':>6} {'redund':>6} {'relev':>6} {'chart':>6} {'find':>6}")
     for p in paths:
         runs = pickle.loads(p.read_bytes())
         jf = p.with_suffix(".judge.json")
         js = [j for j in json.loads(jf.read_text()) if "depth" in j] if jf.exists() else []
         jm = (lambda k: f"{st.mean(j[k] if isinstance(j[k], (int, float)) else len(j[k]) for j in js):6.2f}") if js else (lambda k: "     -")
         print(f"{p.name[:58]:58} {sum(r['passed'] for r in runs):>3}/{len(runs):<3} {st.mean(r['steps'] for r in runs):6.2f} "
-              f"{st.mean(r['prompt_tokens'] for r in runs):8,.0f} {jm('depth')} {jm('perspectives')} {jm('redundant_charts')} {jm('relevance')} {jm('chart_fit')}")
+              f"{st.mean(r['prompt_tokens'] for r in runs):8,.0f} {jm('depth')} {jm('perspectives')} {jm('redundant_charts')} {jm('relevance')} {jm('chart_fit')} {jm('findings_quality') if js and 'findings_quality' in js[0] else '     -'}")
 
 
 if __name__ == "__main__":

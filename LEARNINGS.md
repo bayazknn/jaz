@@ -212,3 +212,10 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 - **Depth is flat** (3.59→3.56 CK, 3.46→3.46 NW). Style and profile buy speed and chart quality, not depth. Depth still has to come from prompts and skills.
 - The fetch→analyze contract is written down in `analyze/CONTRACT.md`.
 - Files: `out/hard_qwen3.8-flash_v22+pb_v2.2_{chinook_wide_20261210_113046,northwind_wide_20261210_120450}.*`; side by side: `out/review_v21_vs_v22_wide.html`.
+
+## Meta-loop v3: Opus meta-agent + judge v2 + Qwen task v3 (2026-12-10, `10_improve_v3.py`, `analyze/playbooks/pb_v3_20261210_131816.json`)
+- **Judge v2** (`analyze/judge.py`): evidence first, then anchored depth 1-5 (a 4 needs an angle that EXPLAINS the answer with numbers) and a new `findings_quality` score. The prompt tells it that its scores train an optimizer, so padding is penalised. On 3 smoke reports it flagged re-cuts and an unused drivers table. Scores are not comparable with judge v1.
+- **Task v3 for Qwen** (variant `v23` = v22 + `TASK_V3` + cleaning guard). Cleaning guard: when the profile sees duplicate copies, the warnings must mention them; it fires only on the 2 messy cases. Train baseline with pb_v2.2: 27/28, steps 2.82, depth 3.50, findings 3.68.
+- **The Opus meta-agent was cheap and disciplined**: $2.27, 29 iterations, 90/168 runs. It returned its best *measured* candidate (v4b: 28/28, steps 3.07, depth 3.70, findings 3.78), not its last one. Later candidates v5/v6 were no better (3.70/3.56, 3.57/3.71).
+- **But it rebuilt the library and silently dropped `analysis-angles`** (its reason: "options but no code, so drivers were rarely computed"). It replaced it with a fixed A/B/C recipe (drivers, change, contrast) in `explain-drivers`. The distribution/outlier and drill-down angles lost their home. Lesson: a meta-loop needs an append-only library (retire with a reason), not "edit or rebuild".
+- The train gain (+0.20 depth) is at the noise threshold. The holdout result is pending.
