@@ -1,4 +1,5 @@
 ---
+retired: v2 eval2 - read 9x, no depth gain on its target cases (freight 3,4->4,4; delay 4,4->4,4), and on aov_by_country it led to an improvised top-customer exclusion that hit 20 iterations (fail) and a 1-step depth-3 run; outlier/median test folded back into analysis-angles angle 5
 when: the asked metric is an average or rate per order, per customer, per item or per day (average order value, cost per order, days of delay): how to explain why groups differ
 ---
 An average differs between groups for 3 reasons: a few large values (outliers), bigger orders (size), or a different mix of segments (mix vs rate). Test all 3 in the build cell, one table each (<= 15 rows). Names: G group, V the per-row value (one row per order or per event: dedupe to that grain first), SIZE an order-size measure (order value, units, lines), SEG a place/customer/category column.

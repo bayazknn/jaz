@@ -37,7 +37,7 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
   the spikes). Still no 5 anywhere. Verdict: keep, new best. Depth gain is at the noise line, but every
   secondary metric moves the right way and steps fell 0.46 (fewer step-2 errors: smaller, templated code).
 
-## v2: average-metric-drivers card; no constant-factor decompositions  (commit see git log)
+## v2: average-metric-drivers card; no constant-factor decompositions  (commit 7dac3d3)
 - Evidence (eval1): on average metrics the judge calls the drivers table "the same grouping re-cut" (nw_freight_trap r0:
   "Nothing explains why Federal costs more per order"; missed: freight as % of order value, like-for-like by
   destination, i.e. mix vs rate). Same asks in eval0 on aov_by_country (exclude largest order) and
@@ -54,7 +54,32 @@ Current best: v1 (eval1: 28/28, steps 2.36, depth 3.68, findings 3.79, redundant
   place/customer made the peak" first. Tips trimmed only in wording (no rule removed) to fit 4000 chars.
 - Expected: aov_by_country, nw_freight_trap, nw_messy_shipping_delay toward 4-5 with better findings; others flat;
   steps may rise slightly on those 3 cases (more tables in one cell). Must not: lose passes.
-- Result: (pending eval2)
+- Result (eval2, 28 runs): pass 27/28 (v1 28), steps 2.79 (2.36), depth 3.59 (3.68), findings 3.63 (3.79),
+  redundant 0.74 (0.61), relevance 3.74 (3.93), chart_fit 3.74 (3.93). The card was read 9x (on the 3 average
+  cases + margin + artist). Target cases: nw_freight 3,4->4,4, nw_messy_delay 4,4->4,4 (no gain), aov_by_country
+  4,4 -> 3 + FAIL: rep1 improvised a "top-customer exclusion" from the card's outlier idea, looped on KeyErrors
+  through merges for 20 iterations; rep0 returned in 1 step at depth 3. Without aov, depth 3.65 vs 3.62: flat.
+  Verdict: worse than v1, rejected. Lesson: a long multi-test card for a narrow case invites improvisation on
+  small groups and costs steps; a single generic tool in the main card is the safer shape.
+
+## v3: v1 + contrib() gap attribution; summary numbers from variables  (commit see git log)
+- Evidence (eval1 depth-4 runs): the judge's "why not more" lines are (a) a swing is sized and split into
+  orders x per-order but never traced to who caused it: nw_followup r0 "no cause for the May peak", pivot_genre_year r1
+  "Metal 2011 dip never traced to a country or month", nw_pivot r1 "USA decline: no reason"; (b) summary misreads or
+  contradicts its tables: aov r0 (equal medians read as "larger baskets", shares 28.6% vs table 38.44%; findings 2),
+  nw_category r0 "32.5% claim not in the table", nw_messy_delay r0 "7.2% spread in orders (608 to 605)".
+- Hypothesis: one generic attribution tool (difference of M between two slices, by SEG, with share of the gap)
+  turns any found gap (#1 vs #2, year change, peak vs low month) into a "who caused it" finding; typed numbers in
+  the summary are where the misreads come from.
+- Change: retired average-metric-drivers (see v2 result; its median/outlier test is back in analysis-angles angle
+  5). analysis-angles: angle 6 is now "who caused the gap" with a 5-line contrib(mask_a, mask_b, by) helper and 3
+  usage lines; summary rule "build every number from computed variables in f-strings; no sentence without a
+  conclusion". Constant-factor rule from v2 kept. Workflow: no pointer to the retired card; step 2 says "who caused
+  the biggest gap (contrib)"; follow-up (reads no cards) spells out the same thing in words: per SEG value, high
+  minus low period, top 5. Recipe smoke-tested on synthetic data (/tmp, not committed).
+- Expected: depth >= v1 with more 4s->5 or 3s->4 on pivot/change/follow-up cases, findings up (fewer misreads).
+  Must not: lose passes or push steps far above v1's 2.36.
+- Result: (pending eval3)
 
 ## Harness proposals
 (none yet)
