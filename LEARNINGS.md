@@ -303,3 +303,14 @@ that proves it. Newest facts win: edit or delete an entry that turns out wrong i
 - **The judge disagrees with the user on old v3:** the user preferred its tables, but it scores insight 3.40, below the default (3.52). The fixed v3 scores 3.64 and the insight card 3.76. Treat insight scores as a guide, and keep reading the HTML.
 - Files: `out/holdout_v2_20261210_231751/`, `out/rejudge_ins/`, `out/review_holdout_3way_insight.html`.
 - **Anchored (2026-12-11):** `pb_default.json` (with `skills_default/`) is now meta v1 + `insight-tables`, so `analyze_default()` and 03's default use it. The old default is kept as `pb_default_meta_v1.json`. Note: `judge_reference.json` (the volume reference) still comes from the meta v1 holdout runs, so the judge's reference counts are the old default's. The anchored guidance is 4159 characters, above the meta loops' 4000-character validator (`10_improve_v3.py`, `meta/BRIEF.md`): it was kept exactly as tested, so raise the limit or trim before seeding a meta loop from it.
+
+## 6a: skill cards from web research (2026-12-11, `analyze/playbooks/pb_web.json`)
+- **Sources:**
+  - Community analysis skills (pandas-pro, data-analyst, exploring-data, data-analytics-reporter) are generic pandas/SQL how-to and teach almost nothing about finding insights. Only "unchecked gaps are directional" and "check completeness first" were new.
+  - Useful method sources: Microsoft QuickInsights' 12 insight types with significance tests, BigQuery contribution analysis (rank segments by share of the change), and mix-vs-rate decomposition.
+- **Built 2 generic cards** on top of the anchored default, with no dataset words:
+  - `insight-checks`: outstanding #1 / near tie, top-2 share, laggard, evenness, share shift, change point, robust outlier, cross-measure correlation, plus honest wording.
+  - `change-attribution`: contribution-to-change table, mix vs rate split, partial last period check.
+- **Holdout x3, judge `cli:sonnet+ins+volref`, vs the anchored default:** 42/42, dq +0.02 [-0.21, +0.24], insight -0.10 [-0.33, +0.14], findings +0.07, steps +0.36 (noise). **No gain; not adopted.**
+- **The agent rarely reads optional cards:** insight-checks was read in 8 of 42 runs, change-attribution in 9 (insight-tables, named in the workflow, in 34). Runs that read them score insight 4.00, against 4.09 for the baseline on the same cases, so even when read they add nothing measurable. To test a card fairly, name it in the workflow; the catalog alone does not get it read.
+- Files: `out/holdout_v2_20261211_001547/`, `out/review_holdout_default_vs_webcards.html`.
