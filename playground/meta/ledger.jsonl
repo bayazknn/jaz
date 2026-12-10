@@ -1,0 +1,1 @@
+{"version": "v0", "eval": 0, "commit": "d8cac9201c681c4c5b09352b877f6b02a48286d1", "case_ids": "all", "repeat": 2, "runs": 28, "passed": 27, "mean_steps": 2.82, "mean_depth": 3.5, "mean_findings_quality": 3.68, "mean_redundant_charts": 0.89, "mean_relevance": 3.68, "mean_chart_fit": 3.96}
