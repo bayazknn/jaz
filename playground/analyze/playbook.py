@@ -113,6 +113,7 @@ def make_library(cards: dict[str, tuple[str, str]]):
 
 
 def load_default() -> "Playbook":
-    """The anchored default playbook: meta v1 + insight-tables card (2026-12-11). Use with analyst variant "v23".
-    The previous default (meta v1 alone) is kept as playbooks/pb_default_meta_v1.json."""
+    """The anchored default playbook: meta v1 + insight-tables card + status/next_step presentation (pb_present,
+    2026-12-11). Use with analyst variant "v25". Earlier defaults: playbooks/pb_default_insight_v1.json (v23),
+    playbooks/pb_default_meta_v1.json."""
     return Playbook.load(DEFAULT_PLAYBOOK)

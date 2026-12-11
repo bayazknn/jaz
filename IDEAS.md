@@ -46,3 +46,5 @@ Verified facts and results live in `LEARNINGS.md`.
 5c. 💭 Harder suite: Qwen is near-ceiling on correctness; add cases where quality differs (report richness, tricky stats)
 5d. ✅ Skills library (on-demand cards via `skills.read`, `analyze/playbook.py`) + meta-loop v2 objective = depth on wide data (`07_improve_v2.py`): let the meta-agent grow named data-science skill cards over several rounds (the user's direction)
 6. 🧪 Follow-ups = same data, stateless node call with `previous` (covered in suite v2)
+7. ✅ Status/next_step presentation for empty and unanswerable reports (v25): anchored as the default 2026-12-11; user blind 2-1-2, pairwise 7-4
+7a. 💭 Self-healing graph edge: when answer_status != "answered", route next_step back to the SQL node once and re-analyze. To the user, empty is a failure however it is presented ("no answers for both"), so the fix has to bring back data

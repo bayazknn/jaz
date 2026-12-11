@@ -384,12 +384,12 @@ def analyze(
     return report
 
 
-DEFAULT_VARIANT = "v23"
+DEFAULT_VARIANT = "v25"  # v23 + status/next_step contract (2026-12-11); was v23
 
 
 def analyze_default(question: str, sql: str, data: pd.DataFrame, semantic: str,
                     previous: AnalysisReport | None = None) -> AnalysisReport:
-    """The analyze node with the anchored defaults: variant v23 + the default playbook and skills library.
+    """The analyze node with the anchored defaults: variant v25 + the default playbook and skills library.
     The caller provides the LLM (e.g. `with live(QWEN): ...`)."""
     from playbook import load_default, make_library
     pb = load_default()

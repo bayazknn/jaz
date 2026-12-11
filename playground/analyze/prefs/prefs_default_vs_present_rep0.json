@@ -1,0 +1,6 @@
+{"meta":{"pkls":{"default":"playground/out/holdout_v2_20261210_231751/pb_insight@v23.pkl","present":"playground/out/holdout_v2_20261211_015450/pb_present@v25.pkl"},"rep":0},
+"prefs":{"empty_result_wide":{"pick":"tie","why":"there are no answers for both","A":"present","B":"default"},
+"followup_out_of_scope_wide":{"pick":"B","why":"","A":"present","B":"default"},
+"nw_unanswerable_profit_wide":{"pick":"B","why":"there are no answer for both","A":"default","B":"present"},
+"nw_empty_result_wide":{"pick":"tie","why":"no table, charts, answers for both","A":"present","B":"default"},
+"nw_followup_out_of_scope_wide":{"pick":"B","why":"","A":"default","B":"present"}}}
