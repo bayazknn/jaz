@@ -37,10 +37,13 @@ analyze node derives for itself. Every rule here was learned from an eval: see `
 
 ## The analyze node RETURNS
 
-`AnalysisReport(answer_table, summary, extra_tables, charts, assumptions, warnings)`:
+`AnalysisReport(answer_table, summary, extra_tables, charts, assumptions, warnings, answer_status, next_step)`:
 
 - `answer_table` holds exactly what was asked. It is empty plus a warning when the data can't answer.
   It never holds a stand-in metric.
 - `warnings` names what the fetch step should change (missing key, wrong period, fan-out, missing
   column). This is the feedback channel to the fetch agent.
+- `answer_status`: "answered" | "partial" | "no_data" | "not_answerable" (v25, 2026-12-11). The graph routes on it.
+- `next_step`: when not "answered", ONE concrete fetch fix (column, join or period) plus the closest question
+  the data can answer. This is the input for a re-fetch edge (IDEAS 7a).
 - A follow-up is a stateless call with `previous=` and returns the full updated report.

@@ -12,7 +12,7 @@ One line per idea. Status: 💭 raw · 🧪 trying · ✅ works · 🪦 dead (sa
 Verified facts and results live in `LEARNINGS.md`.
 
 ## Next for the analyze agent
-**Default analyze node (anchored 2026-12-10):** `analyst.analyze_default()` = variant v23 + `analyze/playbooks/pb_default.json` (= Claude Code meta v1) + `analyze/skills_default/`, on Qwen 3.8 Flash.
+**Default analyze node (anchored 2026-12-11):** `analyst.analyze_default()` = variant v25 + `analyze/playbooks/pb_default.json` (meta v1 + insight-tables + status presentation) + `analyze/skills_default/`, on Qwen 3.8 Flash. **Analyze phase concluded: see `playground/RETROSPECTIVE_ANALYZE.md`. Next phase: fetch (SQL generation).**
 - 💭 Harder cases: ambiguous questions, messy data (nulls, dupes), 100k+ rows, pivot requests, phase-1 SQL that's subtly wrong (agent should flag it).
 - 💭 Pre-bind `pd`/`np` + a `metrics` helper object (canonical metric functions) and measure the drop in steps.
 - 💭 Offline self-improvement: meta-agent (Sonnet) reads Qwen trajectories (`out/traj`), writes a playbook, and we re-run the eval to measure the gain.
